@@ -1,0 +1,436 @@
+
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#191b1f">
+    <meta name="description" content="April GPT">
+
+    <!-- CSRF TOKEN -->
+    <meta
+        name="csrf-token"
+        content="{{ session.get('_csrf_token', '') }}"
+    >
+
+    <title>April GPT</title>
+
+    <!-- CSS -->
+    <link
+        rel="stylesheet"
+        href="{{ url_for('static', filename='css/style.css') }}"
+    >
+
+    <!-- GOOGLE FONTS -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet"
+    >
+
+    <!-- FONT AWESOME -->
+    <link
+        rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+    >
+</head>
+
+<body>
+
+<div class="app-container">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+
+        <!-- SIDEBAR HEADER -->
+        <div class="sidebar-header">
+
+            <div class="brand">
+
+                <div class="brand-icon">
+                    <i class="fa-solid fa-a"></i>
+                </div>
+
+                <div class="brand-info">
+                    <h2>April<span> GPT</span></h2>
+                    <small>Personal Assistant</small>
+                </div>
+
+            </div>
+
+            <button
+                class="icon-button close-sidebar"
+                id="closeSidebar"
+                type="button"
+                aria-label="Tutup sidebar"
+            >
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+        </div>
+
+
+        <!-- NEW CHAT -->
+        <button
+            class="new-chat-button"
+            id="newChat"
+            type="button"
+        >
+            <i class="fa-solid fa-plus"></i>
+            <span>Percakapan baru</span>
+        </button>
+
+
+        <!-- MENU -->
+        <div class="sidebar-section">
+
+            <div class="section-label">
+                MENU
+            </div>
+
+            <button
+                class="sidebar-link active"
+                id="chatMenu"
+                type="button"
+                data-nav
+            >
+                <i class="fa-regular fa-message"></i>
+                <span>Chat</span>
+            </button>
+
+            <button
+                class="sidebar-link"
+                id="clearChat"
+                type="button"
+                data-action="clear-chat"
+            >
+                <i class="fa-regular fa-trash-can"></i>
+                <span>Hapus percakapan</span>
+            </button>
+
+        </div>
+
+
+        <!-- HISTORY -->
+        <div class="sidebar-history">
+
+            <div class="section-label">
+                RIWAYAT
+            </div>
+
+            <div
+                class="history-list"
+                id="historyList"
+            >
+
+                <div class="empty-history" id="emptyHistory">
+
+                    <i class="fa-regular fa-clock"></i>
+
+                    <p>Belum ada percakapan.</p>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- SIDEBAR FOOTER -->
+        <div class="sidebar-footer">
+
+            <!-- USER PROFILE -->
+            <div class="user-profile">
+
+                <div
+                    class="user-avatar"
+                    id="userAvatar"
+                    aria-label="Avatar pengguna"
+                >
+                    {% if current_user %}
+                        {{ current_user.username[0]|upper }}
+                    {% else %}
+                        U
+                    {% endif %}
+                </div>
+
+                <div class="user-details">
+
+                    <strong id="currentUsername">
+                        {% if current_user %}
+                            {{ current_user.username }}
+                        {% else %}
+                            Pengguna
+                        {% endif %}
+                    </strong>
+
+                    <small>Personal Account</small>
+
+                </div>
+
+                <button
+                    class="logout-button"
+                    id="logoutButton"
+                    type="button"
+                    title="Logout"
+                    aria-label="Logout"
+                >
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                </button>
+
+            </div>
+            <br>
+            <br>
+
+
+            <!-- FOOTER LABEL -->
+            <div class="footer-label">
+                Powered By. Lina Aprilia Sabarofek
+            </div>
+
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <!-- TOPBAR -->
+        <header class="topbar">
+
+            <div class="topbar-left">
+
+                <button
+                    class="icon-button menu-button"
+                    id="openSidebar"
+                    type="button"
+                    aria-label="Buka sidebar"
+                >
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+
+                <div class="page-title">
+
+                    <h3>Chat</h3>
+
+                    <span>April GPT</span>
+
+                </div>
+
+            </div>
+
+
+            <!-- TOPBAR USER -->
+            <div class="topbar-right">
+
+                <div class="connection-status">
+
+                    <span class="status-dot"></span>
+
+                    <span>Checking...</span>
+
+                </div>
+
+            </div>
+
+        </header>
+
+
+        <!-- CHAT SECTION -->
+        <section class="chat-section">
+
+            <div
+                class="chat-container"
+                id="chatContainer"
+            >
+
+                <!-- WELCOME -->
+                <div
+                    class="welcome-screen"
+                    id="welcomeScreen"
+                >
+
+                    <h1>
+                        Ada yang bisa
+                        <span>saya bantu?</span>
+                    </h1>
+
+                    <p class="welcome-description">
+                        Halo! Saya April. Silakan tanyakan sesuatu
+                        atau ceritakan apa yang ingin kamu kerjakan.
+                    </p>
+
+
+                    <!-- SUGGESTIONS -->
+                    <div class="suggestion-grid">
+
+                        <button
+                            class="suggestion-card"
+                            type="button"
+                            data-prompt="Jelaskan sesuatu yang ingin saya pelajari dengan bahasa sederhana."
+                        >
+
+                            <i class="fa-solid fa-book-open"></i>
+
+                            <div>
+                                <strong>Belajar sesuatu</strong>
+                                <small>Tanyakan hal yang ingin diketahui</small>
+                            </div>
+
+                            <i class="fa-solid fa-arrow-up-right-from-square arrow"></i>
+
+                        </button>
+
+
+                        <button
+                            class="suggestion-card"
+                            type="button"
+                            data-prompt="Bantu saya membuat website menggunakan HTML, CSS, JavaScript, dan Flask secara bertahap."
+                        >
+
+                            <i class="fa-solid fa-code"></i>
+
+                            <div>
+                                <strong>Membuat program</strong>
+                                <small>Bantu pekerjaan coding</small>
+                            </div>
+
+                            <i class="fa-solid fa-arrow-up-right-from-square arrow"></i>
+
+                        </button>
+
+
+                        <button
+                            class="suggestion-card"
+                            type="button"
+                            data-prompt="Berikan saya beberapa ide proyek teknologi yang menarik."
+                        >
+
+                            <i class="fa-regular fa-lightbulb"></i>
+
+                            <div>
+                                <strong>Mencari ide</strong>
+                                <small>Temukan inspirasi baru</small>
+                            </div>
+
+                            <i class="fa-solid fa-arrow-up-right-from-square arrow"></i>
+
+                        </button>
+
+
+                        <button
+                            class="suggestion-card"
+                            type="button"
+                            data-prompt="Bantu saya membuat jadwal belajar pemrograman Python selama 30 hari."
+                        >
+
+                            <i class="fa-regular fa-calendar"></i>
+
+                            <div>
+                                <strong>Membuat rencana</strong>
+                                <small>Atur kegiatan dan pekerjaan</small>
+                            </div>
+
+                            <i class="fa-solid fa-arrow-up-right-from-square arrow"></i>
+
+                        </button>
+
+                    </div>
+
+                </div>
+
+
+                <!-- CHAT MESSAGES -->
+                <div
+                    class="messages"
+                    id="messages"
+                ></div>
+
+            </div>
+
+        </section>
+
+
+        <!-- INPUT -->
+        <footer class="input-section">
+
+            <div class="input-wrapper">
+
+                <div class="input-box">
+
+                    <textarea
+                        id="messageInput"
+                        rows="1"
+                        placeholder="Tulis pesan..."
+                        aria-label="Tulis pesan"
+                        maxlength="8000"
+                    ></textarea>
+
+
+                    <div class="input-actions">
+
+                        <div class="input-hint">
+
+                            <i class="fa-regular fa-keyboard"></i>
+
+                            <span>Enter untuk mengirim</span>
+
+                        </div>
+
+
+                        <button
+                            class="send-button"
+                            id="sendButton"
+                            type="button"
+                            title="Kirim pesan"
+                            aria-label="Kirim pesan"
+                        >
+
+                            <i class="fa-solid fa-arrow-up"></i>
+
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="disclaimer">
+                Periksa kembali informasi penting sebelum digunakan.
+            </div>
+
+        </footer>
+
+    </main>
+
+</div>
+
+
+<!-- MOBILE OVERLAY -->
+<div
+    class="mobile-overlay"
+    id="mobileOverlay"
+></div>
+
+
+<!-- JAVASCRIPT LIBRARIES -->
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+
+
+<!-- APRIL GPT JAVASCRIPT -->
+<script
+    src="{{ url_for('static', filename='js/app.js') }}"
+></script>
+
+</body>
+
+</html>
