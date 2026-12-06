@@ -26,6 +26,15 @@ const userAvatarElement =
 const logoutButton =
     document.getElementById("logoutButton");
 
+// === ELEMEN BARU DARI index.html ===
+const themeToggleButton = document.getElementById("themeToggle");
+const themeToggleText = document.getElementById("themeToggleText");
+const stopButton = document.getElementById("stopButton");
+const typingIndicatorEl = document.getElementById("typingIndicator");
+const activeRoleBar = document.getElementById("activeRoleBar");
+const activeRoleName = document.getElementById("activeRoleName");
+const clearRoleBtn = document.getElementById("clearRoleBtn");
+
 /* =====================================================
    2. APPLICATION CONFIGURATION
 ===================================================== */
@@ -40,6 +49,8 @@ const API = {
 
 const STORAGE_PREFIX =
     "april_gpt_current_conversation_user_";
+
+const THEME_STORAGE_KEY = "april_gpt_theme";
 
 const MAX_MESSAGE_LENGTH = 8000;
 
@@ -78,6 +89,13 @@ let initializationStarted = false;
 // State untuk auto logout pindah tab
 let awayTimer = null;
 let awayStartTime = 0;
+
+// State untuk Professor Mode
+let activeProfessorRole = null; // contoh: "Dokter"
+let activeProfessorPrompt = ""; // contoh: "Bertindaklah sebagai dokter terbaik..."
+
+// State untuk Stop Generation
+let currentChatController = null;
 
 /* =====================================================
    4. MARKDOWN CONFIGURATION
@@ -185,7 +203,7 @@ async function readResponseData(response) {
 }
 
 /* =====================================================
-   7. API HELPER
+   7. API HELPER - SUPPORT ABORT / STOP
 ===================================================== */
 
 async function apiRequest(url, options = {}) {
@@ -246,6 +264,11 @@ async function apiRequest(url, options = {}) {
         });
 
     } catch (error) {
+
+        // Kalau di-stop user, jangan anggap error jaringan
+        if (error.name === "AbortError") {
+            throw error;
+        }
 
         throw new Error(
             "Tidak dapat terhubung ke server April GPT. Periksa koneksi Flask."
@@ -621,6 +644,136 @@ function initializeAwayLogout() {
 }
 
 /* =====================================================
+   10c. PROFESSOR MODE - BARU
+   Klik Dokter / Pengacara / Dosen dll -> isi input + tampilkan bar peran
+===================================================== */
+
+function getRoleNameFromPrompt(prompt) {
+    if (!prompt) return "Profesor Universal";
+    const lower = prompt.toLowerCase();
+    if (lower.includes("dokter")) return "Dokter";
+    if (lower.includes("pengacara") || lower.includes("hukum")) return "Pengacara";
+    if (lower.includes("dosen")) return "Dosen";
+    if (lower.includes("programmer")) return "Programmer";
+    if (lower.includes("bisnis") || lower.includes("konsultan bisnis")) return "Bisnis";
+    if (lower.includes("guru")) return "Guru";
+    return "Profesor Universal";
+}
+
+function setProfessorRole(prompt) {
+    if (!prompt) return;
+    activeProfessorPrompt = prompt;
+    activeProfessorRole = getRoleNameFromPrompt(prompt);
+
+    if (activeRoleName) {
+        activeRoleName.textContent = activeProfessorRole;
+    }
+    if (activeRoleBar) {
+        activeRoleBar.style.display = "flex";
+    }
+    if (messageInput) {
+        // Isi input dengan prompt peran, kursor di akhir biar user tinggal lanjutin pertanyaan
+        messageInput.value = prompt;
+        messageInput.focus();
+        // Auto resize
+        messageInput.style.height = "auto";
+        messageInput.style.height = Math.min(messageInput.scrollHeight, 150) + "px";
+        // Pindahkan kursor ke akhir
+        const len = messageInput.value.length;
+        messageInput.setSelectionRange(len, len);
+    }
+    // Tutup sidebar di mobile biar langsung keliatan inputnya
+    if (window.innerWidth <= 550) {
+        closeSidebar();
+    }
+    console.log("APRIL GPT: Professor Mode aktif -", activeProfessorRole);
+}
+
+function clearProfessorRole() {
+    activeProfessorRole = null;
+    activeProfessorPrompt = "";
+    if (activeRoleBar) {
+        activeRoleBar.style.display = "none";
+    }
+    if (messageInput) {
+        messageInput.value = "";
+        messageInput.style.height = "30px";
+        messageInput.focus();
+    }
+}
+
+function initializeProfessorMode() {
+    // Tombol di sidebar + chip di welcome screen
+    document.querySelectorAll(".professor-mode-btn, .professor-chip").forEach(btn => {
+        btn.addEventListener("click", () => {
+            const prompt = btn.dataset.prompt;
+            if (prompt) setProfessorRole(prompt);
+        });
+    });
+
+    if (clearRoleBtn) {
+        clearRoleBtn.addEventListener("click", clearProfessorRole);
+    }
+}
+
+/* =====================================================
+   10d. THEME TERANG / GELAP - BARU
+===================================================== */
+
+function applyTheme(theme) {
+    const isLight = theme === "light";
+    document.body.classList.toggle("light-theme", isLight);
+    document.body.classList.toggle("dark-theme", !isLight);
+    if (themeToggleText) {
+        themeToggleText.textContent = isLight ? "Mode Gelap" : "Mode Terang";
+    }
+    const icon = themeToggleButton ? themeToggleButton.querySelector("i") : null;
+    if (icon) {
+        icon.className = isLight ? "fa-regular fa-moon" : "fa-regular fa-sun";
+    }
+    try {
+        localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch (e) {}
+}
+
+function initializeTheme() {
+    let saved = "dark";
+    try {
+        saved = localStorage.getItem(THEME_STORAGE_KEY) || "dark";
+    } catch (e) {}
+    applyTheme(saved);
+
+    if (themeToggleButton) {
+        themeToggleButton.addEventListener("click", () => {
+            const isLightNow = document.body.classList.contains("light-theme");
+            applyTheme(isLightNow ? "dark" : "light");
+        });
+    }
+}
+
+/* =====================================================
+   10e. STOP GENERATION - BARU
+===================================================== */
+
+function showStopButton() {
+    if (stopButton) stopButton.style.display = "inline-flex";
+}
+
+function hideStopButton() {
+    if (stopButton) stopButton.style.display = "none";
+}
+
+function initializeStopButton() {
+    if (!stopButton) return;
+    stopButton.addEventListener("click", () => {
+        if (currentChatController) {
+            currentChatController.abort();
+            console.log("APRIL GPT: User menghentikan jawaban.");
+        }
+    });
+}
+
+/* =====================================================
    11. CONVERSATION STORAGE
 ===================================================== */
 
@@ -935,7 +1088,7 @@ function addMessage(role, content, createdAt = null) {
 
     avatarIcon.className = role === "user"
         ? "fa-solid fa-user"
-        : "fa-solid fa-terminal";
+        : "fa-solid fa-graduation-cap";
 
     avatar.appendChild(avatarIcon);
 
@@ -1052,11 +1205,20 @@ function addMessage(role, content, createdAt = null) {
 }
 
 /* =====================================================
-   18. TYPING INDICATOR
+   18. TYPING INDICATOR - DIPERBAIKI
+   Pakai elemen yang sudah ada di index.html, jangan bikin duplikat
 ===================================================== */
 
 function showTyping() {
 
+    // 1. Pakai elemen statis dari index.html kalau ada
+    if (typingIndicatorEl) {
+        typingIndicatorEl.style.display = "flex";
+        scrollToBottom();
+        return;
+    }
+
+    // 2. Fallback: buat dinamis kalau elemen tidak ada (untuk index.html lama)
     if (
         document.getElementById("typingIndicator") ||
         !messages
@@ -1076,7 +1238,7 @@ function showTyping() {
 
     const icon = document.createElement("i");
 
-    icon.className = "fa-solid fa-terminal";
+    icon.className = "fa-solid fa-graduation-cap";
 
     avatar.appendChild(icon);
 
@@ -1132,10 +1294,15 @@ function showTyping() {
 
 function removeTyping() {
 
+    if (typingIndicatorEl) {
+        typingIndicatorEl.style.display = "none";
+    }
+
     const typing =
         document.getElementById("typingIndicator");
 
-    if (typing) {
+    // Jangan hapus elemen statis dari index.html, cuma sembunyikan
+    if (typing && typing !== typingIndicatorEl) {
         typing.remove();
     }
 
@@ -1167,6 +1334,13 @@ function setLoading(state) {
 
         messageInput.disabled = isLoggingOut;
 
+    }
+
+    // Tampilkan / sembunyikan tombol Stop
+    if (isLoading) {
+        showStopButton();
+    } else {
+        hideStopButton();
     }
 
 }
@@ -1523,7 +1697,7 @@ function updateActiveHistoryItem() {
 }
 
 /* =====================================================
-   27. SEND MESSAGE TO FLASK API
+   27. SEND MESSAGE TO FLASK API - SUPPORT STOP
 ===================================================== */
 
 async function sendMessage(customMessage = null) {
@@ -1587,11 +1761,17 @@ async function sendMessage(customMessage = null) {
 
     }
 
+    // Setelah dikirim, peran tetap tampil sampai user batalkan manual
+    // Supaya percakapan lanjutan tetap dalam peran yang sama
+
     setLoading(true);
 
     showTyping();
 
     const startTime = performance.now();
+
+    // Buat controller baru untuk Stop
+    currentChatController = new AbortController();
 
     try {
 
@@ -1604,7 +1784,8 @@ async function sendMessage(customMessage = null) {
             API.chat,
             {
                 method: "POST",
-                body: JSON.stringify(payload)
+                body: JSON.stringify(payload),
+                signal: currentChatController.signal
             }
         );
 
@@ -1668,17 +1849,28 @@ async function sendMessage(customMessage = null) {
 
         removeTyping();
 
-        console.error(
-            "APRIL GPT ERROR:",
-            error
-        );
+        // Kalau user pencet Stop, jangan tampilkan error merah
+        if (error.name === "AbortError") {
+            addMessage(
+                "ai",
+                "Jawaban dihentikan atas permintaan Anda. Silakan tanyakan kembali jika ingin melanjutkan."
+            );
+            console.log("APRIL GPT: Jawaban dihentikan user.");
+        } else {
+            console.error(
+                "APRIL GPT ERROR:",
+                error
+            );
 
-        addMessage(
-            "ai",
-            `**Terjadi kesalahan.**\n\n${error.message}`
-        );
+            addMessage(
+                "ai",
+                `**Terjadi kesalahan.**\n\n${error.message}`
+            );
+        }
 
     } finally {
+
+        currentChatController = null;
 
         setLoading(false);
 
@@ -1753,7 +1945,7 @@ if (messageInput) {
 }
 
 /* =====================================================
-   31. SUGGESTION CARDS
+   31. SUGGESTION CARDS - BARU: SUPPORT 4 KARTU PROFESOR
 ===================================================== */
 
 document.querySelectorAll(
@@ -1765,6 +1957,14 @@ document.querySelectorAll(
         const prompt = button.dataset.prompt;
 
         if (prompt) {
+            // Kalau kartu suggestion berisi peran (dokter / pengacara), set peran juga
+            const lower = prompt.toLowerCase();
+            if (lower.includes("dokter") || lower.includes("pengacara") || lower.includes("skripsi")) {
+                activeProfessorPrompt = prompt;
+                activeProfessorRole = getRoleNameFromPrompt(prompt);
+                if (activeRoleName) activeRoleName.textContent = activeProfessorRole;
+                if (activeRoleBar) activeRoleBar.style.display = "flex";
+            }
             sendMessage(prompt);
         }
 
@@ -1795,6 +1995,10 @@ function resetChatInterface() {
         messageInput.focus();
 
     }
+
+    // Reset peran saat chat baru? Tidak, biar user bisa ganti manual.
+    // Kalau mau reset juga, uncomment baris di bawah:
+    // clearProfessorRole();
 
 }
 
@@ -2179,6 +2383,7 @@ if (mobileOverlay) {
 
 /* =====================================================
    40. NAVBAR / SIDEBAR NAVIGATION
+   DIPERBAIKI: Jangan bentrok dengan tombol Professor / Theme
 ===================================================== */
 
 function initializeNavigation() {
@@ -2186,7 +2391,7 @@ function initializeNavigation() {
     if (!sidebar) return;
 
     const navigationItems = sidebar.querySelectorAll(
-        ".sidebar-link, [data-nav], [data-target]"
+        ".sidebar-link:not(.professor-mode-btn):not(#themeToggle), [data-nav], [data-target]"
     );
 
     navigationItems.forEach(item => {
@@ -2220,9 +2425,10 @@ function initializeNavigation() {
             ) {
 
                 sidebar.querySelectorAll(
-                    ".sidebar-link, [data-nav]"
+                    ".sidebar-link:not(.professor-mode-btn), [data-nav]"
                 ).forEach(link => {
 
+                    // Jangan hapus active dari tombol profesor
                     link.classList.remove("active");
 
                     link.setAttribute(
@@ -2474,10 +2680,14 @@ async function initializeAprilGPT() {
     initializationStarted = true;
 
     console.log(
-        "%c APRIL GPT INITIALIZING ",
+        "%c APRIL GPT INITIALIZING - PROFESSOR MODE ",
         "background:#27e69a;color:#080b0f;padding:10px;font-weight:bold;"
     );
 
+    // Inisialisasi fitur baru dulu, biar tombol langsung jalan walau belum login
+    initializeTheme();
+    initializeProfessorMode();
+    initializeStopButton();
     initializeNavigation();
 
     // Aktifkan auto logout pindah tab / aplikasi
@@ -2537,7 +2747,7 @@ async function initializeAprilGPT() {
     }
 
     console.log(
-        "%c APRIL GPT INITIALIZED ",
+        "%c APRIL GPT INITIALIZED - PROFESSOR MODE ACTIVE ",
         "background:#27e69a;color:#080b0f;padding:10px;font-weight:bold;"
     );
 
