@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 
@@ -9,7 +8,7 @@
     <meta name="theme-color" content="#191b1f">
     <meta name="description" content="Buat akun April GPT">
 
-    <title>Register | April GPT</title>
+    <title>Register</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -213,6 +212,13 @@
             line-height: 1.5;
         }
 
+        .email-hint {
+            margin-top: 8px;
+            color: #818995;
+            font-size: 11px;
+            line-height: 1.5;
+        }
+
         .error-message {
             margin-bottom: 20px;
             padding: 12px 14px;
@@ -348,7 +354,6 @@
 
         </header>
 
-
         <!-- REGISTER CARD -->
         <section class="auth-card">
 
@@ -363,7 +368,6 @@
 
             </div>
 
-
             <!-- ERROR MESSAGE -->
             {% if error %}
 
@@ -372,7 +376,6 @@
                 </div>
 
             {% endif %}
-
 
             <!-- REGISTER FORM -->
             <form
@@ -388,7 +391,6 @@
                     name="csrf_token"
                     value="{{ csrf_token() }}"
                 >
-
 
                 <!-- USERNAME -->
                 <div class="form-group">
@@ -415,6 +417,31 @@
 
                 </div>
 
+                <!-- EMAIL - BARU UNTUK OTP -->
+                <div class="form-group">
+
+                    <label for="email">
+                        Email
+                    </label>
+
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        class="form-control"
+                        placeholder="contoh: nama@gmail.com"
+                        maxlength="100"
+                        autocomplete="email"
+                        autocapitalize="none"
+                        spellcheck="false"
+                        required
+                    >
+
+                    <p class="email-hint">
+                        Kode OTP verifikasi akan dikirim ke email ini.
+                    </p>
+
+                </div>
 
                 <!-- PASSWORD -->
                 <div class="form-group">
@@ -454,7 +481,6 @@
 
                 </div>
 
-
                 <!-- CONFIRM PASSWORD -->
                 <div class="form-group">
 
@@ -489,17 +515,19 @@
 
                 </div>
 
-
                 <!-- SUBMIT BUTTON -->
                 <button
                     type="submit"
                     class="submit-button"
                 >
-                    Buat Akun April GPT
+                    Kirim OTP & Buat Akun
                 </button>
 
-            </form>
+                <p class="password-hint" style="text-align:center; margin-top:12px;">
+                    Setelah klik tombol ini, cek email kamu untuk kode OTP.
+                </p>
 
+            </form>
 
             <!-- LOGIN LINK -->
             <div class="auth-footer">
@@ -512,10 +540,7 @@
 
             </div>
 
-
-           
         </section>
-
 
         <!-- COPYRIGHT -->
         <footer class="copyright">
@@ -523,7 +548,6 @@
         </footer>
 
     </main>
-
 
     <!-- PASSWORD VISIBILITY AND FORM VALIDATION -->
     <script>
@@ -566,14 +590,21 @@
 
         });
 
-
-        // Validasi konfirmasi password
+        // Validasi konfirmasi password + email
         const registerForm = document.getElementById("registerForm");
 
         registerForm.addEventListener("submit", function(event) {
 
+            const email = document.getElementById("email").value.trim();
             const password = document.getElementById("password").value;
             const confirmPassword = document.getElementById("confirm_password").value;
+
+            if (!email || !email.includes("@")) {
+                event.preventDefault();
+                alert("Masukkan email yang valid!");
+                document.getElementById("email").focus();
+                return;
+            }
 
             if (password !== confirmPassword) {
 
@@ -601,4 +632,4 @@
     </script>
 
 </body>
-</html>
+    </html>
