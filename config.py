@@ -32,14 +32,14 @@ class Config:
 
     SMTP_USER = os.getenv(
         "SMTP_USER",
-        "komunitassiberpapua@gmail.com"
+        "emailkamu@gmail.com"
     )
 
     SMTP_PASS = os.getenv("SMTP_PASS", "")
 
     SMTP_FROM = os.getenv(
         "SMTP_FROM",
-        "April GPT <komunitassiberpapua@gmail.com>"
+        "April GPT <emailkamu@gmail.com>"
     )
 
     # OTP SETTING
