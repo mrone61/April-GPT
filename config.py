@@ -1,9 +1,7 @@
-
 import os
 from dotenv import load_dotenv
 
 load_dotenv()
-
 
 class Config:
 
@@ -17,6 +15,40 @@ class Config:
     AI_MODEL = os.getenv(
         "AI_MODEL",
         "gemini-3.5-flash-lite"
+    )
+
+    # =========================================================
+    # SMTP / EMAIL OTP - APRIL GPT
+    
+    
+    SMTP_HOST = os.getenv(
+        "SMTP_HOST",
+        "smtp.gmail.com"
+    )
+
+    SMTP_PORT = int(
+        os.getenv("SMTP_PORT", "587")
+    )
+
+    SMTP_USER = os.getenv(
+        "SMTP_USER",
+        "komunitassiberpapua@gmail.com"
+    )
+
+    SMTP_PASS = os.getenv("SMTP_PASS", "")
+
+    SMTP_FROM = os.getenv(
+        "SMTP_FROM",
+        "April GPT <komunitassiberpapua@gmail.com>"
+    )
+
+    # OTP SETTING
+    OTP_LENGTH = int(
+        os.getenv("OTP_LENGTH", "6")
+    )
+
+    OTP_EXPIRE_MINUTES = int(
+        os.getenv("OTP_EXPIRE_MINUTES", "5")
     )
 
     SYSTEM_PROMPT = """
