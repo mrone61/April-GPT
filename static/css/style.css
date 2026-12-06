@@ -1,15 +1,4 @@
 
-/* =========================================================
-   APRIL GPT — PROFESSIONAL DARK WORKSPACE
-   Theme: Charcoal / Emerald / Soft Gray
-   Responsive: Desktop / Tablet / Mobile
-========================================================= */
-
-
-/* =========================================================
-   1. ROOT VARIABLES
-========================================================= */
-
 :root {
     --background: #171717;
     --background-soft: #1b1b1b;
@@ -57,6 +46,42 @@
     --green-glow: 0 0 16px rgba(57, 201, 138, .10);
 }
 
+/* =========================================================
+   1b. LIGHT THEME VARIABLES - BARU
+   Aktif saat body punya class .light-theme
+========================================================= */
+
+body.light-theme {
+    --background: #f6f7f6;
+    --background-soft: #ffffff;
+    --sidebar: #ffffff;
+
+    --surface: #f0f1f0;
+    --surface-light: #e9eae9;
+    --surface-hover: #e2e3e2;
+
+    --border: #dddede;
+    --border-soft: #e5e5e5;
+
+    --primary: #1a9a65;
+    --primary-hover: #148554;
+    --primary-soft: rgba(26, 154, 101, .10);
+
+    --secondary: #c94f5e;
+    --secondary-soft: rgba(201, 79, 94, .10);
+
+    --text: #1a1a1a;
+    --text-secondary: #4a4a4a;
+    --text-muted: #7a7a7a;
+    --text-subtle: #999999;
+
+    --danger: #c9404f;
+    --success: #1a9a65;
+    --warning: #b8963a;
+
+    --shadow-soft: 0 4px 18px rgba(0, 0, 0, .08);
+    --shadow-medium: 0 8px 28px rgba(0, 0, 0, .12);
+}
 
 /* =========================================================
    2. RESET
@@ -132,6 +157,10 @@ code {
     color: #f0f0f0;
 }
 
+body.light-theme ::selection {
+    background: rgba(26, 154, 101, .25);
+    color: #1a1a1a;
+}
 
 /* =========================================================
    3. APPLICATION LAYOUT
@@ -162,7 +191,6 @@ code {
     background: var(--background);
 }
 
-
 /* =========================================================
    4. SIDEBAR
 ========================================================= */
@@ -182,7 +210,7 @@ code {
 
     z-index: 20;
 
-    transition: transform .25s ease;
+    transition: transform .25s ease, background .25s ease;
 }
 
 /* BRAND */
@@ -222,6 +250,11 @@ code {
     font-size: 17px;
 }
 
+body.light-theme .brand-icon {
+    background: #e6f5ec;
+    border-color: #b8dfc9;
+}
+
 .brand-info {
     min-width: 0;
 }
@@ -250,7 +283,6 @@ code {
     font-size: 10px;
     letter-spacing: .2px;
 }
-
 
 /* =========================================================
    5. ICON BUTTONS
@@ -286,7 +318,6 @@ code {
     display: none;
 }
 
-
 /* =========================================================
    6. NEW CHAT BUTTON
 ========================================================= */
@@ -312,6 +343,12 @@ code {
     transition: .2s;
 }
 
+body.light-theme .new-chat-button {
+    background: #e6f5ec;
+    border-color: #b8dfc9;
+    color: #1a1a1a;
+}
+
 .new-chat-button:hover {
     background: #29392e;
     border-color: var(--primary);
@@ -322,7 +359,6 @@ code {
     color: var(--primary);
     font-size: 12px;
 }
-
 
 /* =========================================================
    7. SIDEBAR NAVIGATION
@@ -385,6 +421,36 @@ code {
     color: var(--primary);
 }
 
+/* =========================================================
+   7b. PROFESSOR MODE - SIDEBAR - BARU
+========================================================= */
+
+.sidebar-hint {
+    margin: 0 9px 10px;
+
+    color: var(--text-muted);
+
+    font-size: 10px;
+    line-height: 1.6;
+}
+
+.professor-mode-btn {
+    border: 1px solid transparent;
+}
+
+.professor-mode-btn:hover {
+    background: var(--primary-soft);
+    border-color: rgba(57, 201, 138, .25);
+    color: var(--primary);
+}
+
+body.light-theme .professor-mode-btn:hover {
+    border-color: rgba(26, 154, 101, .30);
+}
+
+.professor-mode-btn i {
+    color: var(--primary);
+}
 
 /* =========================================================
    8. CONVERSATION HISTORY
@@ -473,9 +539,19 @@ code {
     border-color: #303030;
 }
 
+body.light-theme .history-item:hover {
+    background: #f0f1f0;
+    border-color: #dddede;
+}
+
 .history-item.active {
     background: #252b27;
     border-color: #35483b;
+}
+
+body.light-theme .history-item.active {
+    background: #e6f5ec;
+    border-color: #b8dfc9;
 }
 
 /* OPEN HISTORY BUTTON */
@@ -549,9 +625,18 @@ code {
     line-height: 1.45;
 }
 
+body.light-theme .history-title {
+    color: #4a4a4a;
+}
+
 .history-item:hover .history-title,
 .history-item.active .history-title {
     color: #e3e3e3;
+}
+
+body.light-theme .history-item:hover .history-title,
+body.light-theme .history-item.active .history-title {
+    color: #1a1a1a;
 }
 
 /* HISTORY DATE */
@@ -624,7 +709,6 @@ code {
     color: var(--danger);
 }
 
-
 /* =========================================================
    9. SIDEBAR FOOTER
 ========================================================= */
@@ -645,7 +729,6 @@ code {
 
     letter-spacing: .8px;
 }
-
 
 /* =========================================================
    10. USER PROFILE
@@ -682,6 +765,11 @@ code {
     font-weight: 700;
 }
 
+body.light-theme .user-avatar {
+    background: #e6f5ec;
+    border-color: #b8dfc9;
+}
+
 .user-details {
     flex: 1;
     min-width: 0;
@@ -698,6 +786,10 @@ code {
 
     font-size: 11px;
     font-weight: 600;
+}
+
+body.light-theme .user-details strong {
+    color: #1a1a1a;
 }
 
 .user-details small {
@@ -736,7 +828,6 @@ code {
     color: var(--danger);
 }
 
-
 /* =========================================================
    11. MOBILE OVERLAY
 ========================================================= */
@@ -744,7 +835,6 @@ code {
 .mobile-overlay {
     display: none;
 }
-
 
 /* =========================================================
    12. TOPBAR
@@ -763,6 +853,10 @@ code {
     border-bottom: 1px solid var(--border-soft);
 
     background: #171717;
+}
+
+body.light-theme .topbar {
+    background: #ffffff;
 }
 
 .topbar-left,
@@ -794,6 +888,52 @@ code {
     font-size: 10px;
 }
 
+/* =========================================================
+   12b. PROFESSOR BADGE + STOP BUTTON - BARU
+========================================================= */
+
+.professor-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+
+    padding: 6px 10px;
+
+    background: var(--primary-soft);
+    border: 1px solid rgba(57, 201, 138, .30);
+    border-radius: 20px;
+
+    color: var(--primary);
+
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: .7px;
+    white-space: nowrap;
+}
+
+.stop-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+
+    padding: 8px 12px;
+
+    background: rgba(224, 108, 117, .12);
+    border: 1px solid rgba(224, 108, 117, .35);
+    border-radius: 20px;
+
+    color: var(--danger);
+
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+
+    transition: .2s;
+}
+
+.stop-button:hover {
+    background: rgba(224, 108, 117, .20);
+}
 
 /* =========================================================
    13. CONNECTION STATUS
@@ -845,7 +985,6 @@ code {
     }
 }
 
-
 /* =========================================================
    14. CHAT SECTION
 ========================================================= */
@@ -887,7 +1026,6 @@ code {
     background: #444;
     border-radius: 10px;
 }
-
 
 /* =========================================================
    15. WELCOME SCREEN
@@ -957,6 +1095,10 @@ code {
     letter-spacing: -1.3px;
 }
 
+body.light-theme .welcome-screen h1 {
+    color: #1a1a1a;
+}
+
 .welcome-screen h1 span {
     color: var(--primary);
     font-weight: 600;
@@ -973,6 +1115,55 @@ code {
     line-height: 1.85;
 }
 
+/* =========================================================
+   15b. PROFESSOR QUICK CHIPS - BARU
+========================================================= */
+
+.professor-quick-grid {
+    width: 100%;
+    max-width: 670px;
+
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+
+    margin-top: 24px;
+}
+
+.professor-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+
+    padding: 9px 14px;
+
+    background: var(--primary-soft);
+    border: 1px solid rgba(57, 201, 138, .25);
+    border-radius: 20px;
+
+    color: var(--primary);
+
+    font-size: 11px;
+    font-weight: 600;
+
+    transition: .2s;
+}
+
+.professor-chip:hover {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #102018;
+    transform: translateY(-1px);
+}
+
+body.light-theme .professor-chip:hover {
+    color: #ffffff;
+}
+
+.professor-chip i {
+    font-size: 11px;
+}
 
 /* =========================================================
    16. SUGGESTION CARDS
@@ -1012,11 +1203,21 @@ code {
         transform .2s;
 }
 
+body.light-theme .suggestion-card {
+    background: #ffffff;
+    border-color: #dddede;
+}
+
 .suggestion-card:hover {
     transform: translateY(-2px);
 
     background: #262626;
     border-color: #52715d;
+}
+
+body.light-theme .suggestion-card:hover {
+    background: #f0f7f2;
+    border-color: #b8dfc9;
 }
 
 .suggestion-card > i:first-child {
@@ -1042,6 +1243,10 @@ code {
     font-weight: 600;
 }
 
+body.light-theme .suggestion-card strong {
+    color: #1a1a1a;
+}
+
 .suggestion-card small {
     color: var(--text-muted);
     font-size: 10px;
@@ -1053,7 +1258,6 @@ code {
     color: var(--text-muted);
     font-size: 10px;
 }
-
 
 /* =========================================================
    17. CHAT MESSAGES
@@ -1117,11 +1321,22 @@ code {
     font-size: 12px;
 }
 
+body.light-theme .message-avatar {
+    background: #e6f5ec;
+    border-color: #b8dfc9;
+}
+
 .message.user .message-avatar {
     background: #302426;
     border-color: #594044;
 
     color: #d99ba3;
+}
+
+body.light-theme .message.user .message-avatar {
+    background: #fdeef0;
+    border-color: #f0c9cd;
+    color: #c94f5e;
 }
 
 /* MESSAGE CONTENT */
@@ -1146,6 +1361,10 @@ code {
     font-weight: 600;
 }
 
+body.light-theme .message-name {
+    color: #1a1a1a;
+}
+
 .message-name small {
     color: var(--text-muted);
 
@@ -1166,6 +1385,10 @@ code {
     white-space: pre-wrap;
 }
 
+body.light-theme .message-text {
+    color: #3a3a3a;
+}
+
 .message.user .message-text {
     padding: 11px 15px;
 
@@ -1174,6 +1397,12 @@ code {
     border-radius: 12px 4px 12px 12px;
 
     color: #dedede;
+}
+
+body.light-theme .message.user .message-text {
+    background: #eef0ee;
+    border-color: #dddede;
+    color: #1a1a1a;
 }
 
 .message.ai .message-text {
@@ -1210,19 +1439,84 @@ code {
     border-color: #526b59;
 }
 
-
 /* =========================================================
-   18. TYPING INDICATOR
+   18. TYPING INDICATOR - DIPERBARUI SESUAI index.html BARU
+   Struktur baru: .typing-indicator > .typing-avatar + .typing-bubble
+   Struktur lama (dari app.js): .typing-indicator > span dot - tetap didukung
 ========================================================= */
 
 .typing-indicator {
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 10px;
 
-    padding: 9px 0;
+    padding: 10px 0;
 }
 
+/* Versi baru dari index.html */
+.typing-indicator .typing-avatar {
+    width: 33px;
+    height: 33px;
+
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    border-radius: 9px;
+
+    background: #203329;
+    border: 1px solid #385746;
+
+    color: var(--primary);
+    font-size: 12px;
+}
+
+.typing-indicator .typing-bubble {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 10px 14px;
+
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px 12px 12px 4px;
+
+    color: var(--text-secondary);
+
+    font-size: 11px;
+}
+
+body.light-theme .typing-indicator .typing-bubble {
+    background: #ffffff;
+}
+
+.typing-indicator .typing-dots {
+    display: inline-flex;
+    gap: 4px;
+}
+
+.typing-indicator .typing-dots i {
+    width: 5px;
+    height: 5px;
+
+    background: var(--primary);
+    border-radius: 50%;
+
+    animation: typing 1s infinite alternate;
+}
+
+.typing-indicator .typing-dots i:nth-child(2) {
+    animation-delay: .2s;
+}
+
+.typing-indicator .typing-dots i:nth-child(3) {
+    animation-delay: .4s;
+}
+
+/* Versi lama dari app.js (fallback) */
 .typing-indicator span {
     width: 5px;
     height: 5px;
@@ -1253,7 +1547,6 @@ code {
     }
 }
 
-
 /* =========================================================
    19. INPUT AREA
 ========================================================= */
@@ -1272,6 +1565,10 @@ code {
     );
 }
 
+body.light-theme .input-section {
+    background: linear-gradient(to top, #f6f7f6 80%, transparent);
+}
+
 .input-wrapper {
     width: 100%;
     max-width: 820px;
@@ -1279,6 +1576,60 @@ code {
     min-width: 0;
 
     margin: 0 auto;
+}
+
+/* =========================================================
+   19b. ACTIVE ROLE BAR - BARU
+   Muncul di atas input saat Profesor Mode aktif
+========================================================= */
+
+.active-role-bar {
+    width: 100%;
+    max-width: 820px;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+
+    margin: 0 auto 10px;
+    padding: 9px 13px;
+
+    background: var(--primary-soft);
+    border: 1px solid rgba(57, 201, 138, .25);
+    border-radius: 9px;
+
+    color: var(--primary);
+
+    font-size: 11px;
+}
+
+.active-role-bar strong {
+    color: var(--primary);
+}
+
+.active-role-bar button {
+    flex-shrink: 0;
+
+    padding: 4px 9px;
+
+    background: transparent;
+    border: 1px solid rgba(57, 201, 138, .35);
+    border-radius: 6px;
+
+    color: var(--primary);
+
+    font-size: 10px;
+    font-weight: 600;
+}
+
+.active-role-bar button:hover {
+    background: var(--primary);
+    color: #102018;
+}
+
+body.light-theme .active-role-bar button:hover {
+    color: #ffffff;
 }
 
 .input-box {
@@ -1298,12 +1649,22 @@ code {
         box-shadow .2s;
 }
 
+body.light-theme .input-box {
+    background: #ffffff;
+    border-color: #dddede;
+}
+
 .input-box:focus-within {
     border-color: #527d64;
 
     background: #242824;
 
     box-shadow: 0 0 0 3px rgba(57, 201, 138, .06);
+}
+
+body.light-theme .input-box:focus-within {
+    background: #ffffff;
+    border-color: #1a9a65;
 }
 
 /* TEXTAREA */
@@ -1383,6 +1744,10 @@ code {
     transition: .2s;
 }
 
+body.light-theme .send-button {
+    color: #ffffff;
+}
+
 .send-button:hover {
     background: var(--primary-hover);
     transform: translateY(-1px);
@@ -1406,7 +1771,6 @@ code {
     line-height: 1.5;
 }
 
-
 /* =========================================================
    20. MARKDOWN RESPONSE
 ========================================================= */
@@ -1419,6 +1783,10 @@ code {
 
     overflow-wrap: anywhere;
     white-space: normal;
+}
+
+body.light-theme .message.ai .message-text {
+    color: #3a3a3a;
 }
 
 .message.ai .message-text p {
@@ -1434,10 +1802,17 @@ code {
     font-weight: 700;
 }
 
+body.light-theme .message.ai .message-text strong {
+    color: #1a1a1a;
+}
+
 .message.ai .message-text em {
     color: #d8c58e;
 }
 
+body.light-theme .message.ai .message-text em {
+    color: #8a6d1a;
+}
 
 /* =========================================================
    21. MARKDOWN HEADINGS
@@ -1455,6 +1830,12 @@ code {
     font-weight: 700;
 }
 
+body.light-theme .message.ai .message-text h1,
+body.light-theme .message.ai .message-text h2,
+body.light-theme .message.ai .message-text h3 {
+    color: #1a1a1a;
+}
+
 .message.ai .message-text h1 {
     font-size: 22px;
 }
@@ -1466,7 +1847,6 @@ code {
 .message.ai .message-text h3 {
     font-size: 16px;
 }
-
 
 /* =========================================================
    22. MARKDOWN LISTS
@@ -1487,7 +1867,6 @@ code {
     color: var(--primary);
 }
 
-
 /* =========================================================
    23. MARKDOWN BLOCKQUOTE
 ========================================================= */
@@ -1504,6 +1883,10 @@ code {
     color: #c9c9c9;
 }
 
+body.light-theme .message.ai .message-text blockquote {
+    background: #f0f7f2;
+    color: #3a3a3a;
+}
 
 /* =========================================================
    24. MARKDOWN LINKS
@@ -1517,11 +1900,14 @@ code {
     overflow-wrap: anywhere;
 }
 
+body.light-theme .message.ai .message-text a {
+    color: #1a9a65;
+}
+
 .message.ai .message-text a:hover {
     color: #a0e3bd;
     text-decoration: underline;
 }
-
 
 /* =========================================================
    25. INLINE CODE
@@ -1541,6 +1927,10 @@ code {
     overflow-wrap: anywhere;
 }
 
+body.light-theme .message.ai .message-text code {
+    background: #eef0ee;
+    color: #1a6b45;
+}
 
 /* =========================================================
    26. CODE BLOCK
@@ -1564,6 +1954,11 @@ code {
     overscroll-behavior-x: contain;
 }
 
+body.light-theme .message.ai .message-text pre {
+    background: #1a1a1a;
+    border-color: #333;
+}
+
 .message.ai .message-text pre code {
     display: block;
 
@@ -1580,7 +1975,6 @@ code {
     white-space: pre;
     overflow-wrap: normal;
 }
-
 
 /* =========================================================
    27. CODE COPY BUTTON
@@ -1625,7 +2019,6 @@ code {
     color: var(--primary);
 }
 
-
 /* =========================================================
    28. MARKDOWN TABLE
 ========================================================= */
@@ -1656,6 +2049,11 @@ code {
     text-align: left;
 }
 
+body.light-theme .message.ai .message-text th,
+body.light-theme .message.ai .message-text td {
+    border-color: #dddede;
+}
+
 .message.ai .message-text th {
     background: #282828;
 
@@ -1664,10 +2062,18 @@ code {
     font-weight: 600;
 }
 
+body.light-theme .message.ai .message-text th {
+    background: #eef0ee;
+    color: #1a1a1a;
+}
+
 .message.ai .message-text td {
     color: #c5c5c5;
 }
 
+body.light-theme .message.ai .message-text td {
+    color: #3a3a3a;
+}
 
 /* =========================================================
    29. MARKDOWN DIVIDER
@@ -1681,6 +2087,9 @@ code {
     margin: 20px 0;
 }
 
+body.light-theme .message.ai .message-text hr {
+    border-top-color: #dddede;
+}
 
 /* =========================================================
    30. MARKDOWN IMAGES
@@ -1696,7 +2105,6 @@ code {
 
     margin: 12px 0;
 }
-
 
 /* =========================================================
    31. GLOBAL SCROLLBAR
@@ -1721,6 +2129,13 @@ code {
     background: transparent;
 }
 
+body.light-theme * {
+    scrollbar-color: #bbb transparent;
+}
+
+body.light-theme *::-webkit-scrollbar-thumb {
+    background: #bbb;
+}
 
 /* =========================================================
    32. TABLET RESPONSIVE
@@ -1752,8 +2167,11 @@ code {
     .suggestion-grid {
         max-width: 600px;
     }
-}
 
+    .professor-badge {
+        display: none;
+    }
+}
 
 /* =========================================================
    33. MOBILE RESPONSIVE
@@ -1885,6 +2303,20 @@ code {
         font-size: 9px;
     }
 
+    /* PROFESOR BADGE + STOP DI MOBILE - DISEMBUNYIKAN / DIPERKECIL */
+    .professor-badge {
+        display: none;
+    }
+
+    .stop-button {
+        padding: 6px 9px;
+        font-size: 10px;
+    }
+
+    .stop-button {
+        /* Tampilkan ikon saja biar hemat tempat */
+    }
+
     /* CHAT */
 
     .chat-section {
@@ -1939,6 +2371,17 @@ code {
 
         font-size: 12px;
         line-height: 1.7;
+    }
+
+    /* PROFESOR CHIPS DI MOBILE */
+    .professor-quick-grid {
+        gap: 6px;
+        margin-top: 18px;
+    }
+
+    .professor-chip {
+        padding: 8px 11px;
+        font-size: 10px;
     }
 
     /* SUGGESTIONS */
@@ -2113,6 +2556,12 @@ code {
         min-width: 0;
     }
 
+    /* ACTIVE ROLE BAR DI MOBILE */
+    .active-role-bar {
+        padding: 8px 10px;
+        font-size: 10px;
+    }
+
     .input-box {
         width: 100%;
         min-width: 0;
@@ -2176,7 +2625,6 @@ code {
     }
 }
 
-
 /* =========================================================
    34. SMALL MOBILE
 ========================================================= */
@@ -2237,8 +2685,12 @@ code {
         min-height: 58px;
         padding: 10px;
     }
-}
 
+    .professor-chip {
+        padding: 7px 10px;
+        font-size: 9px;
+    }
+}
 
 /* =========================================================
    35. VERY SMALL SCREEN
@@ -2278,7 +2730,6 @@ code {
         height: 33px;
     }
 }
-
 
 /* =========================================================
    36. SHORT SCREEN / LANDSCAPE MOBILE
@@ -2324,7 +2775,6 @@ code {
         margin-top: 5px;
     }
 }
-
 
 /* =========================================================
    37. ACCESSIBILITY
