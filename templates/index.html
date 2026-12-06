@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#171717">
     <meta name="description" content="April GPT. Asisten AI yang mampu berperan sebagai Dokter, Pengacara, Dosen, Programmer, dan ahli di semua bidang.">
-    <meta property="og:title" content="April GPT">
+    <meta property="og:title" content="April GPT - Profesor Universal">
     <meta property="og:description" content="Tanyakan apapun kepada April GPT. Dokter, Pengacara, Dosen, Programmer, semua dalam satu AI.">
     <meta property="og:type" content="website">
     <meta name="author" content="Lina Aprilia Sabarofek">
@@ -23,23 +23,25 @@
         <div class="sidebar-header">
             <div class="brand">
                 <div class="brand-icon"><i class="fa-solid fa-a"></i></div>
-                <div class="brand-info"><h2>April<span> GPT</span></h2><small></small></div>
+                <div class="brand-info"><h2>April<span> GPT</span></h2></div>
             </div>
             <button class="icon-button close-sidebar" id="closeSidebar" type="button" aria-label="Tutup sidebar"><i class="fa-solid fa-xmark"></i></button>
         </div>
+
         <button class="new-chat-button" id="newChat" type="button"><i class="fa-solid fa-plus"></i><span>Percakapan baru</span></button>
+
+    
         <div class="sidebar-scroll" id="sidebarScroll">
             <div class="sidebar-history">
                 <div class="section-label">RIWAYAT</div>
                 <div class="history-list" id="historyList">
                     <div class="empty-history" id="emptyHistory"><i class="fa-regular fa-clock"></i><p>Belum ada percakapan.</p></div>
-                    <br><br><br><br><br><br>
                 </div>
             </div>
         </div>
-        
+
+    
         <div class="sidebar-footer">
-            <br><br><br><br><br><br>
             <div class="user-profile">
                 <div class="user-avatar" id="userAvatar" aria-label="Avatar pengguna">{% if current_user %}{{ current_user.username[0]|upper }}{% else %}U{% endif %}</div>
                 <div class="user-details">
@@ -48,10 +50,10 @@
                 </div>
                 <button class="logout-button" id="logoutButton" type="button" title="Logout" aria-label="Logout"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
             </div>
-            <br><br><br><br><br><br><br><br><br>
             <div class="footer-label">Powered By. Lina Aprilia Sabarofek</div>
         </div>
     </aside>
+
     <main class="main-content">
         <header class="topbar">
             <div class="topbar-left">
@@ -63,12 +65,14 @@
                 <div class="connection-status"><span class="status-dot"></span><span>Checking...</span></div>
             </div>
         </header>
+
         <section class="chat-section">
             <div class="chat-container" id="chatContainer">
                 <div class="welcome-screen" id="welcomeScreen">
                     <h1>Ada yang bisa <span>saya bantu?</span></h1>
                     <p class="welcome-description">Halo! Saya April GPT, Personal Assistant Anda. Saya dapat berperan sebagai Dokter, Pengacara, Dosen, Programmer, dan ahli di semua bidang. Silakan tanyakan sesuatu.</p>
-                    <!-- CHIP PERAN - KLIK LANGSUNG KIRIM, WARNA HIJAU SOLID -->
+
+                    <!-- CHIP PERAN - HIJAU SOLID, KLIK LANGSUNG KIRIM -->
                     <div class="professor-quick-grid" id="professorQuickGrid">
                         <button class="professor-chip" type="button" data-prompt="Bertindaklah sebagai dokter terbaik. Jelaskan dengan analisis profesor, lengkap dengan kemungkinan penyebab, langkah yang harus dilakukan, dan kapan harus ke dokter. Pertanyaan saya: "><i class="fa-solid fa-stethoscope"></i> Dokter</button>
                         <button class="professor-chip" type="button" data-prompt="Bertindaklah sebagai pengacara terbaik di Indonesia. Jelaskan dengan analisis hukum yang mendalam, lengkap dengan hak, kewajiban, dan langkah hukumnya. Pertanyaan saya: "><i class="fa-solid fa-scale-balanced"></i> Pengacara</button>
@@ -77,6 +81,7 @@
                         <button class="professor-chip" type="button" data-prompt="Bertindaklah sebagai konsultan bisnis terbaik. Berikan analisis bisnis yang mendalam: peluang, risiko, strategi, dan langkah praktisnya. Pertanyaan bisnis saya: "><i class="fa-solid fa-chart-line"></i> Bisnis</button>
                         <button class="professor-chip" type="button" data-prompt="Bertindaklah sebagai guru terbaik untuk anak dan pemula. Jelaskan dengan bahasa yang sangat sederhana, banyak contoh, dan langkah demi langkah. Yang ingin saya pelajari: "><i class="fa-solid fa-book-open"></i> Guru</button>
                     </div>
+
                     <div class="suggestion-grid">
                         <button class="suggestion-card" type="button" data-prompt="Jelaskan seperti profesor, dengan analisis mendalam, contoh nyata, dan kesalahan umum yang sering terjadi. Topik yang ingin saya pelajari: "><i class="fa-solid fa-graduation-cap"></i><div><strong>Belajar seperti Profesor</strong><small>Penjelasan mendalam, bukan jawaban umum</small></div><i class="fa-solid fa-arrow-up-right-from-square arrow"></i></button>
                         <button class="suggestion-card" type="button" data-prompt="Bertindaklah sebagai dokter terbaik. Analisis gejala saya dengan sistematis: kemungkinan penyebab, apa yang harus diperiksa, dan kapan harus ke dokter. Keluhan saya: "><i class="fa-solid fa-stethoscope"></i><div><strong>Konsultasi Dokter</strong><small>Analisis gejala secara sistematis</small></div><i class="fa-solid fa-arrow-up-right-from-square arrow"></i></button>
@@ -84,31 +89,34 @@
                         <button class="suggestion-card" type="button" data-prompt="Bantu saya membuat skripsi / tugas akhir secara bertahap. Mulai dari TAHAP A - Analisis: tujuan, rumusan masalah, dan metode yang cocok. Judul / topik saya: "><i class="fa-regular fa-file-lines"></i><div><strong>Bimbingan Skripsi</strong><small>Dibimbing tahap demi tahap</small></div><i class="fa-solid fa-arrow-up-right-from-square arrow"></i></button>
                     </div>
                 </div>
+
                 <div class="messages" id="messages"></div>
+
                 <div class="typing-indicator" id="typingIndicator" style="display: none;" aria-live="polite">
                     <div class="typing-avatar"><i class="fa-solid fa-a"></i></div>
                     <div class="typing-bubble"><span>April sedang berpikir</span><span class="typing-dots"><i></i><i></i><i></i></span></div>
                 </div>
             </div>
         </section>
+
         <footer class="input-section">
             <div class="input-wrapper">
                 <div class="input-box">
-                    <textarea id="messageInput" rows="1" placeholder="Tulis pesan... Coba: Bertindaklah sebagai dokter terbaik..." aria-label="Tulis pesan" maxlength="8000"></textarea>
+                    <textarea id="messageInput" rows="1" placeholder="Ketik pesan" aria-label="Ketik pesan" maxlength="8000"></textarea>
                     <div class="input-actions">
                         <div class="input-hint"><i class="fa-regular fa-keyboard"></i><span>Enter untuk mengirim</span></div>
                         <button class="send-button" id="sendButton" type="button" title="Kirim pesan" aria-label="Kirim pesan"><i class="fa-solid fa-arrow-up"></i></button>
                     </div>
                 </div>
-                <!-- ACTIVE ROLE BAR DIHAPUS TOTAL SESUAI PERMINTAAN -->
             </div>
             <div class="disclaimer">Periksa kembali informasi penting sebelum digunakan.</div>
         </footer>
     </main>
 </div>
+
 <div class="mobile-overlay" id="mobileOverlay"></div>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.8/dist/purify.min.js"></script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
-</html>
+                    </html>
