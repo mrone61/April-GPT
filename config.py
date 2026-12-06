@@ -5,16 +5,12 @@ load_dotenv()
 
 class Config:
 
-    # =========================================================
-    # SECURITY - WAJIB DARI .env, TANPA FALLBACK
-    # =========================================================
-
+    
     SECRET_KEY = os.getenv("SECRET_KEY")
     # app.py akan error kalau ini kosong, sengaja biar aman
 
     GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
-    # Model dikunci, jangan dari .env biar tidak bisa diubah sembarangan
     AI_MODEL = "gemini-3.5-flash-lite"
 
     # =========================================================
@@ -33,14 +29,14 @@ class Config:
 
     SMTP_USER = os.getenv(
         "SMTP_USER",
-        "komunitassiberpapua@gmail.com"
+        "emailkamu@gmail.com"
     )
 
     SMTP_PASS = os.getenv("SMTP_PASS", "")
 
     SMTP_FROM = os.getenv(
         "SMTP_FROM",
-        "April GPT <komunitassiberpapua@gmail.com>"
+        "April GPT <emailkamu@gmail.com>"
     )
 
     # OTP SETTING
