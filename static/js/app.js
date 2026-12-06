@@ -1,19 +1,4 @@
 
-/* =====================================================
-   APRIL GPT
-   PROFESSIONAL CHAT CONTROLLER
-   USER AUTHENTICATION INTEGRATION
-   CSRF SECURITY
-   RESPONSIVE NAVIGATION
-   SQLITE CONVERSATION HISTORY
-   ACCOUNT-SPECIFIC STORAGE
-===================================================== */
-
-
-/* =====================================================
-   1. ELEMENT REFERENCES
-===================================================== */
-
 const messageInput = document.getElementById("messageInput");
 const sendButton = document.getElementById("sendButton");
 const messages = document.getElementById("messages");
@@ -41,7 +26,6 @@ const userAvatarElement =
 const logoutButton =
     document.getElementById("logoutButton");
 
-
 /* =====================================================
    2. APPLICATION CONFIGURATION
 ===================================================== */
@@ -66,6 +50,8 @@ const MUTATING_METHODS = [
     "DELETE"
 ];
 
+// Auto logout ketika pindah tab / aplikasi lain
+const AWAY_LOGOUT_MS = 60 * 1000; // 1 menit
 
 /* =====================================================
    3. APPLICATION STATE
@@ -89,6 +75,9 @@ let isLoggingOut = false;
 
 let initializationStarted = false;
 
+// State untuk auto logout pindah tab
+let awayTimer = null;
+let awayStartTime = 0;
 
 /* =====================================================
    4. MARKDOWN CONFIGURATION
@@ -102,7 +91,6 @@ if (window.marked) {
     });
 
 }
-
 
 /* =====================================================
    5. CSRF SECURITY
@@ -138,7 +126,6 @@ function getCSRFToken() {
 
 }
 
-
 function updateCSRFToken(token) {
 
     if (
@@ -159,7 +146,6 @@ function updateCSRFToken(token) {
     }
 
 }
-
 
 /* =====================================================
    6. API RESPONSE HANDLER
@@ -197,7 +183,6 @@ async function readResponseData(response) {
     };
 
 }
-
 
 /* =====================================================
    7. API HELPER
@@ -326,7 +311,6 @@ async function apiRequest(url, options = {}) {
 
 }
 
-
 /* =====================================================
    8. USER AUTHENTICATION
 ===================================================== */
@@ -365,7 +349,6 @@ async function loadCurrentUser() {
 
 }
 
-
 /* =====================================================
    9. UPDATE USER INTERFACE
 ===================================================== */
@@ -398,7 +381,6 @@ function updateUserInterface(user) {
     });
 
 }
-
 
 /* =====================================================
    10. LOGOUT
@@ -522,7 +504,6 @@ async function logoutUser() {
 
 }
 
-
 if (logoutButton) {
 
     logoutButton.addEventListener(
@@ -532,6 +513,112 @@ if (logoutButton) {
 
 }
 
+/* =====================================================
+   10b. AUTO LOGOUT - PINDAH TAB / APLIKASI 1 MENIT
+   Aturan:
+   - Masih di tab April GPT (ngetik / diam) = TIDAK logout
+   - Pindah tab / minimize / buka aplikasi lain > 1 menit = LOGOUT
+   - Balik sebelum 1 menit = Batal logout
+===================================================== */
+
+function clearAwayTimer() {
+    if (awayTimer) {
+        clearTimeout(awayTimer);
+        awayTimer = null;
+    }
+}
+
+function startAwayTimer() {
+    if (isLoggingOut) return;
+    if (awayTimer) return;
+
+    awayStartTime = Date.now();
+    console.log("APRIL GPT: User meninggalkan tab, timer 1 menit jalan...");
+
+    awayTimer = setTimeout(() => {
+        autoLogoutAway();
+    }, AWAY_LOGOUT_MS);
+}
+
+function stopAwayTimer() {
+    if (!awayTimer) return;
+    const awayDuration = Math.round((Date.now() - awayStartTime) / 1000);
+    console.log(`APRIL GPT: User kembali setelah ${awayDuration} detik, batal auto logout.`);
+    clearAwayTimer();
+}
+
+async function autoLogoutAway() {
+    if (isLoggingOut) return;
+    // Pastikan user beneran masih pergi, bukan balik di detik terakhir
+    if (!document.hidden && document.hasFocus()) {
+        clearAwayTimer();
+        return;
+    }
+
+    isLoggingOut = true;
+    clearAwayTimer();
+    console.log("APRIL GPT: User pergi > 1 menit, auto logout...");
+
+    const csrfToken = getCSRFToken();
+
+    try {
+        if (csrfToken) {
+            const headers = new Headers();
+            headers.set("Content-Type", "application/x-www-form-urlencoded");
+            headers.set("X-CSRF-Token", csrfToken);
+            await fetch(API.logout, {
+                method: "POST",
+                headers,
+                body: new URLSearchParams({ csrf_token: csrfToken }),
+                credentials: "same-origin",
+                keepalive: true
+            });
+        }
+    } catch (error) {
+        console.warn("AUTO LOGOUT REQUEST ERROR:", error);
+    }
+
+    if (currentStorageKey) {
+        try {
+            localStorage.removeItem(currentStorageKey);
+        } catch (error) {
+            console.error("LOCAL STORAGE ERROR:", error);
+        }
+    }
+
+    currentConversationId = null;
+    currentUser = null;
+    currentStorageKey = null;
+
+    window.location.replace("/login");
+}
+
+function initializeAwayLogout() {
+    // 1. Pindah tab / minimize browser
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+            startAwayTimer();
+        } else {
+            stopAwayTimer();
+        }
+    });
+
+    // 2. Pindah ke aplikasi lain (Alt+Tab, klik luar browser)
+    window.addEventListener("blur", () => {
+        startAwayTimer();
+    });
+
+    window.addEventListener("focus", () => {
+        stopAwayTimer();
+    });
+
+    // 3. Kalau halaman ditutup / di-reload saat pergi, jangan nyangkut
+    window.addEventListener("pageshow", () => {
+        stopAwayTimer();
+    });
+
+    console.log("APRIL GPT: Auto logout pindah tab 1 menit aktif.");
+}
 
 /* =====================================================
    11. CONVERSATION STORAGE
@@ -571,7 +658,6 @@ function saveCurrentConversationId(id) {
 
 }
 
-
 function getStoredConversationId() {
 
     if (!currentStorageKey) {
@@ -596,7 +682,6 @@ function getStoredConversationId() {
     }
 
 }
-
 
 /* =====================================================
    12. RENDER MARKDOWN
@@ -637,7 +722,6 @@ function renderMarkdown(content) {
     }
 
 }
-
 
 /* =====================================================
    13. COPY TEXT FUNCTION
@@ -706,7 +790,6 @@ async function copyText(text) {
     return success;
 
 }
-
 
 /* =====================================================
    14. CODE COPY BUTTONS
@@ -780,7 +863,6 @@ function addCodeButtons(container) {
 
 }
 
-
 /* =====================================================
    15. SCROLL TO BOTTOM
 ===================================================== */
@@ -799,7 +881,6 @@ function scrollToBottom() {
 
 }
 
-
 /* =====================================================
    16. MESSAGE TIME FORMAT
 ===================================================== */
@@ -812,7 +893,6 @@ function getCurrentTime() {
     });
 
 }
-
 
 function formatMessageTime(dateValue) {
 
@@ -832,7 +912,6 @@ function formatMessageTime(dateValue) {
     });
 
 }
-
 
 /* =====================================================
    17. CREATE MESSAGE
@@ -972,7 +1051,6 @@ function addMessage(role, content, createdAt = null) {
 
 }
 
-
 /* =====================================================
    18. TYPING INDICATOR
 ===================================================== */
@@ -1048,7 +1126,6 @@ function showTyping() {
 
 }
 
-
 /* =====================================================
    19. REMOVE TYPING INDICATOR
 ===================================================== */
@@ -1063,7 +1140,6 @@ function removeTyping() {
     }
 
 }
-
 
 /* =====================================================
    20. LOADING STATE
@@ -1095,7 +1171,6 @@ function setLoading(state) {
 
 }
 
-
 /* =====================================================
    21. SHOW / HIDE WELCOME SCREEN
 ===================================================== */
@@ -1110,7 +1185,6 @@ function showWelcomeScreen() {
 
 }
 
-
 function hideWelcomeScreen() {
 
     if (welcomeScreen) {
@@ -1120,7 +1194,6 @@ function hideWelcomeScreen() {
     }
 
 }
-
 
 /* =====================================================
    22. HISTORY DATE FORMAT
@@ -1160,7 +1233,6 @@ function formatHistoryDate(dateValue) {
 
 }
 
-
 /* =====================================================
    23. RENDER EMPTY HISTORY
 ===================================================== */
@@ -1194,7 +1266,6 @@ function renderEmptyHistory(
     historyList.appendChild(empty);
 
 }
-
 
 /* =====================================================
    24. RENDER CONVERSATION HISTORY
@@ -1332,7 +1403,6 @@ function renderConversationHistory(conversations) {
 
 }
 
-
 /* =====================================================
    25. LOAD CONVERSATION LIST FROM SQLITE
 ===================================================== */
@@ -1423,7 +1493,6 @@ async function refreshConversationList() {
 
 }
 
-
 /* =====================================================
    26. UPDATE ACTIVE HISTORY ITEM
 ===================================================== */
@@ -1452,7 +1521,6 @@ function updateActiveHistoryItem() {
     });
 
 }
-
 
 /* =====================================================
    27. SEND MESSAGE TO FLASK API
@@ -1627,7 +1695,6 @@ async function sendMessage(customMessage = null) {
 
 }
 
-
 /* =====================================================
    28. SEND BUTTON EVENT
 ===================================================== */
@@ -1641,7 +1708,6 @@ if (sendButton) {
     });
 
 }
-
 
 /* =====================================================
    29. ENTER TO SEND
@@ -1666,7 +1732,6 @@ if (messageInput) {
 
 }
 
-
 /* =====================================================
    30. AUTO RESIZE TEXTAREA
 ===================================================== */
@@ -1687,7 +1752,6 @@ if (messageInput) {
 
 }
 
-
 /* =====================================================
    31. SUGGESTION CARDS
 ===================================================== */
@@ -1707,7 +1771,6 @@ document.querySelectorAll(
     });
 
 });
-
 
 /* =====================================================
    32. RESET CHAT INTERFACE
@@ -1735,7 +1798,6 @@ function resetChatInterface() {
 
 }
 
-
 /* =====================================================
    33. NEW CONVERSATION
 ===================================================== */
@@ -1758,7 +1820,6 @@ function createNewChat() {
 
 }
 
-
 if (newChatButton) {
 
     newChatButton.addEventListener(
@@ -1767,7 +1828,6 @@ if (newChatButton) {
     );
 
 }
-
 
 /* =====================================================
    34. DELETE CONVERSATION FROM DATABASE
@@ -1833,7 +1893,6 @@ async function deleteConversationById(conversationId) {
 
 }
 
-
 /* =====================================================
    35. DELETE CURRENT CONVERSATION
 ===================================================== */
@@ -1858,7 +1917,6 @@ async function deleteCurrentConversation() {
 
 }
 
-
 if (clearChatButton) {
 
     clearChatButton.addEventListener(
@@ -1867,7 +1925,6 @@ if (clearChatButton) {
     );
 
 }
-
 
 /* =====================================================
    36. CONVERSATION MESSAGE RENDERER
@@ -1927,7 +1984,6 @@ function renderConversationMessages(conversationMessages) {
     });
 
 }
-
 
 /* =====================================================
    37. LOAD SELECTED CONVERSATION
@@ -1990,7 +2046,6 @@ async function loadConversation(conversationId) {
 
 }
 
-
 /* =====================================================
    38. RESTORE PREVIOUS CONVERSATION
 ===================================================== */
@@ -2049,7 +2104,6 @@ async function restoreConversation() {
 
 }
 
-
 /* =====================================================
    39. MOBILE SIDEBAR
 ===================================================== */
@@ -2074,7 +2128,6 @@ function openSidebar() {
 
 }
 
-
 function closeSidebar() {
 
     if (sidebar) {
@@ -2097,7 +2150,6 @@ function closeSidebar() {
 
 }
 
-
 if (openSidebarButton) {
 
     openSidebarButton.addEventListener(
@@ -2106,7 +2158,6 @@ if (openSidebarButton) {
     );
 
 }
-
 
 if (closeSidebarButton) {
 
@@ -2117,7 +2168,6 @@ if (closeSidebarButton) {
 
 }
 
-
 if (mobileOverlay) {
 
     mobileOverlay.addEventListener(
@@ -2126,7 +2176,6 @@ if (mobileOverlay) {
     );
 
 }
-
 
 /* =====================================================
    40. NAVBAR / SIDEBAR NAVIGATION
@@ -2289,7 +2338,6 @@ function initializeNavigation() {
 
 }
 
-
 /* =====================================================
    41. CONNECTION STATUS
 ===================================================== */
@@ -2323,7 +2371,6 @@ function updateConnectionStatus(connected) {
     }
 
 }
-
 
 /* =====================================================
    42. CHECK BACKEND STATUS
@@ -2372,7 +2419,6 @@ async function checkSystemStatus() {
 
 }
 
-
 /* =====================================================
    43. KEYBOARD NAVIGATION
 ===================================================== */
@@ -2387,7 +2433,6 @@ document.addEventListener("keydown", event => {
 
 });
 
-
 /* =====================================================
    44. HANDLE WINDOW RESIZE
 ===================================================== */
@@ -2401,7 +2446,6 @@ window.addEventListener("resize", () => {
     }
 
 });
-
 
 /* =====================================================
    45. PREVENT EMPTY LINK JUMP
@@ -2419,7 +2463,6 @@ document.querySelectorAll(
 
 });
 
-
 /* =====================================================
    46. INITIALIZE APPLICATION
 ===================================================== */
@@ -2436,6 +2479,9 @@ async function initializeAprilGPT() {
     );
 
     initializeNavigation();
+
+    // Aktifkan auto logout pindah tab / aplikasi
+    initializeAwayLogout();
 
     if (window.innerWidth <= 550) {
 
@@ -2496,7 +2542,6 @@ async function initializeAprilGPT() {
     );
 
 }
-
 
 /* =====================================================
    47. DOM READY
