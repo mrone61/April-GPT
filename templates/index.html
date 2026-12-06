@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="id">
 
@@ -7,12 +6,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <meta name="theme-color" content="#191b1f">
-    <meta name="description" content="April GPT">
+    <meta name="description" content="April GPT - Profesor Universal. Asisten AI yang mampu berperan sebagai Dokter, Pengacara, Dosen, Programmer, dan ahli di semua bidang.">
 
-    <!-- CSRF TOKEN -->
+    <!-- 7. SEO & SOCIAL META - DITAMBAH -->
+    <meta property="og:title" content="April GPT - Profesor Universal">
+    <meta property="og:description" content="Tanyakan apapun kepada April GPT. Dokter, Pengacara, Dosen, Programmer, semua dalam satu AI.">
+    <meta property="og:type" content="website">
+    <meta name="author" content="Lina Aprilia Sabarofek">
+
+    <!-- 1. CSRF TOKEN - DIPERBAIKI, PAKAI csrf_token() BIAR SAMA DENGAN app.py -->
     <meta
         name="csrf-token"
-        content="{{ session.get('_csrf_token', '') }}"
+        content="{{ csrf_token() }}"
     >
 
     <title>April GPT</title>
@@ -57,7 +62,7 @@
 
                 <div class="brand-info">
                     <h2>April<span> GPT</span></h2>
-                    <small>Personal Assistant</small>
+                    <small>Profesor Universal</small>
                 </div>
 
             </div>
@@ -73,7 +78,6 @@
 
         </div>
 
-
         <!-- NEW CHAT -->
         <button
             class="new-chat-button"
@@ -83,7 +87,6 @@
             <i class="fa-solid fa-plus"></i>
             <span>Percakapan baru</span>
         </button>
-
 
         <!-- MENU -->
         <div class="sidebar-section">
@@ -102,6 +105,17 @@
                 <span>Chat</span>
             </button>
 
+            <!-- 5. TOMBOL MODE TERANG / GELAP - DITAMBAH -->
+            <button
+                class="sidebar-link"
+                id="themeToggle"
+                type="button"
+                title="Ganti mode terang / gelap"
+            >
+                <i class="fa-regular fa-sun"></i>
+                <span id="themeToggleText">Mode Terang</span>
+            </button>
+
             <button
                 class="sidebar-link"
                 id="clearChat"
@@ -114,6 +128,46 @@
 
         </div>
 
+        <!-- 2. MODE PROFESOR - DITAMBAH DI SIDEBAR -->
+        <div class="sidebar-section">
+
+            <div class="section-label">
+                MODE PROFESOR
+            </div>
+
+            <p class="sidebar-hint">Pilih peran, April akan menjawab sebagai ahli tersebut:</p>
+
+            <button class="sidebar-link professor-mode-btn" type="button" data-prompt="Bertindaklah sebagai dokter terbaik. Jelaskan dengan analisis profesor, lengkap dengan kemungkinan penyebab, langkah yang harus dilakukan, dan kapan harus ke dokter. Pertanyaan saya: ">
+                <i class="fa-solid fa-stethoscope"></i>
+                <span>Dokter</span>
+            </button>
+
+            <button class="sidebar-link professor-mode-btn" type="button" data-prompt="Bertindaklah sebagai pengacara terbaik di Indonesia. Jelaskan dengan analisis hukum yang mendalam, lengkap dengan hak, kewajiban, dan langkah hukumnya. Pertanyaan saya: ">
+                <i class="fa-solid fa-scale-balanced"></i>
+                <span>Pengacara</span>
+            </button>
+
+            <button class="sidebar-link professor-mode-btn" type="button" data-prompt="Bertindaklah sebagai dosen terbaik. Jelaskan materi ini seperti kuliah profesor: mulai dari analogi sederhana, definisi, contoh nyata, kesalahan umum, dan latihan. Materi yang ingin saya pelajari: ">
+                <i class="fa-solid fa-graduation-cap"></i>
+                <span>Dosen</span>
+            </button>
+
+            <button class="sidebar-link professor-mode-btn" type="button" data-prompt="Bertindaklah sebagai programmer senior terbaik. Berikan solusi kode yang lengkap, aman, dan sesuai best practice, lengkap dengan penjelasan dan cara mengujinya. Permintaan saya: ">
+                <i class="fa-solid fa-code"></i>
+                <span>Programmer</span>
+            </button>
+
+            <button class="sidebar-link professor-mode-btn" type="button" data-prompt="Bertindaklah sebagai konsultan bisnis terbaik. Berikan analisis bisnis yang mendalam: peluang, risiko, strategi, dan langkah praktisnya. Pertanyaan bisnis saya: ">
+                <i class="fa-solid fa-chart-line"></i>
+                <span>Bisnis</span>
+            </button>
+
+            <button class="sidebar-link professor-mode-btn" type="button" data-prompt="Bertindaklah sebagai guru terbaik untuk anak dan pemula. Jelaskan dengan bahasa yang sangat sederhana, banyak contoh, dan langkah demi langkah. Yang ingin saya pelajari: ">
+                <i class="fa-solid fa-book-open"></i>
+                <span>Guru</span>
+            </button>
+
+        </div>
 
         <!-- HISTORY -->
         <div class="sidebar-history">
@@ -138,7 +192,6 @@
             </div>
 
         </div>
-
 
         <!-- SIDEBAR FOOTER -->
         <div class="sidebar-footer">
@@ -186,8 +239,7 @@
             <br>
             <br>
 
-
-            <!-- FOOTER LABEL -->
+            <!-- FOOTER LABEL - TIDAK DIGANTI SESUAI PERMINTAAN KAMU -->
             <div class="footer-label">
                 Powered By. Lina Aprilia Sabarofek
             </div>
@@ -195,7 +247,6 @@
         </div>
 
     </aside>
-
 
     <!-- MAIN CONTENT -->
     <main class="main-content">
@@ -218,15 +269,31 @@
 
                     <h3>Chat</h3>
 
-                    <span>April GPT</span>
+                    <span>April GPT - Profesor Universal</span>
 
                 </div>
 
-            </div>
+                <!-- BADGE PROFESOR MODE - DITAMBAH -->
+                <span class="professor-badge" id="professorBadge" title="April GPT dalam mode Profesor Universal">
+                    <i class="fa-solid fa-graduation-cap"></i> PROFESOR MODE
+                </span>
 
+            </div>
 
             <!-- TOPBAR USER -->
             <div class="topbar-right">
+
+                <!-- 5. TOMBOL STOP - DITAMBAH, MUNCUL SAAT AI LAGI MENGETIK -->
+                <button
+                    class="stop-button"
+                    id="stopButton"
+                    type="button"
+                    title="Hentikan jawaban"
+                    aria-label="Hentikan jawaban"
+                    style="display: none;"
+                >
+                    <i class="fa-solid fa-stop"></i> Hentikan
+                </button>
 
                 <div class="connection-status">
 
@@ -239,7 +306,6 @@
             </div>
 
         </header>
-
 
         <!-- CHAT SECTION -->
         <section class="chat-section">
@@ -261,79 +327,96 @@
                     </h1>
 
                     <p class="welcome-description">
-                        Halo! Saya April. Silakan tanyakan sesuatu
-                        atau ceritakan apa yang ingin kamu kerjakan.
+                        Halo! Saya April, Profesor Universal Anda. Saya dapat berperan sebagai Dokter, Pengacara, Dosen, Programmer, dan ahli di semua bidang. Silakan pilih peran atau tanyakan apapun.
                     </p>
 
+                    <!-- 2. TOMBOL PILIH PERAN CEPAT - DITAMBAH DI WELCOME -->
+                    <div class="professor-quick-grid" id="professorQuickGrid">
+                        <button class="professor-chip" type="button" data-prompt="Bertindaklah sebagai dokter terbaik. Jelaskan dengan analisis profesor, lengkap dengan kemungkinan penyebab, langkah yang harus dilakukan, dan kapan harus ke dokter. Pertanyaan saya: ">
+                            <i class="fa-solid fa-stethoscope"></i> Dokter
+                        </button>
+                        <button class="professor-chip" type="button" data-prompt="Bertindaklah sebagai pengacara terbaik di Indonesia. Jelaskan dengan analisis hukum yang mendalam, lengkap dengan hak, kewajiban, dan langkah hukumnya. Pertanyaan saya: ">
+                            <i class="fa-solid fa-scale-balanced"></i> Pengacara
+                        </button>
+                        <button class="professor-chip" type="button" data-prompt="Bertindaklah sebagai dosen terbaik. Jelaskan materi ini seperti kuliah profesor: mulai dari analogi sederhana, definisi, contoh nyata, kesalahan umum, dan latihan. Materi yang ingin saya pelajari: ">
+                            <i class="fa-solid fa-graduation-cap"></i> Dosen
+                        </button>
+                        <button class="professor-chip" type="button" data-prompt="Bertindaklah sebagai programmer senior terbaik. Berikan solusi kode yang lengkap, aman, dan sesuai best practice, lengkap dengan penjelasan dan cara mengujinya. Permintaan saya: ">
+                            <i class="fa-solid fa-code"></i> Programmer
+                        </button>
+                        <button class="professor-chip" type="button" data-prompt="Bertindaklah sebagai konsultan bisnis terbaik. Berikan analisis bisnis yang mendalam: peluang, risiko, strategi, dan langkah praktisnya. Pertanyaan bisnis saya: ">
+                            <i class="fa-solid fa-chart-line"></i> Bisnis
+                        </button>
+                        <button class="professor-chip" type="button" data-prompt="Bertindaklah sebagai guru terbaik untuk anak dan pemula. Jelaskan dengan bahasa yang sangat sederhana, banyak contoh, dan langkah demi langkah. Yang ingin saya pelajari: ">
+                            <i class="fa-solid fa-book-open"></i> Guru
+                        </button>
+                    </div>
 
-                    <!-- SUGGESTIONS -->
+                    <!-- 3. SUGGESTIONS - DIGANTI JADI PROFESOR STYLE -->
                     <div class="suggestion-grid">
 
                         <button
                             class="suggestion-card"
                             type="button"
-                            data-prompt="Jelaskan sesuatu yang ingin saya pelajari dengan bahasa sederhana."
+                            data-prompt="Jelaskan seperti profesor, dengan analisis mendalam, contoh nyata, dan kesalahan umum yang sering terjadi. Topik yang ingin saya pelajari: "
                         >
 
-                            <i class="fa-solid fa-book-open"></i>
+                            <i class="fa-solid fa-graduation-cap"></i>
 
                             <div>
-                                <strong>Belajar sesuatu</strong>
-                                <small>Tanyakan hal yang ingin diketahui</small>
+                                <strong>Belajar seperti Profesor</strong>
+                                <small>Penjelasan mendalam, bukan jawaban umum</small>
                             </div>
 
                             <i class="fa-solid fa-arrow-up-right-from-square arrow"></i>
 
                         </button>
 
-
                         <button
                             class="suggestion-card"
                             type="button"
-                            data-prompt="Bantu saya membuat website menggunakan HTML, CSS, JavaScript, dan Flask secara bertahap."
+                            data-prompt="Bertindaklah sebagai dokter terbaik. Analisis gejala saya dengan sistematis: kemungkinan penyebab, apa yang harus diperiksa, dan kapan harus ke dokter. Keluhan saya: "
                         >
 
-                            <i class="fa-solid fa-code"></i>
+                            <i class="fa-solid fa-stethoscope"></i>
 
                             <div>
-                                <strong>Membuat program</strong>
-                                <small>Bantu pekerjaan coding</small>
+                                <strong>Konsultasi Dokter</strong>
+                                <small>Analisis gejala secara sistematis</small>
                             </div>
 
                             <i class="fa-solid fa-arrow-up-right-from-square arrow"></i>
 
                         </button>
 
-
                         <button
                             class="suggestion-card"
                             type="button"
-                            data-prompt="Berikan saya beberapa ide proyek teknologi yang menarik."
+                            data-prompt="Bertindaklah sebagai pengacara terbaik di Indonesia. Jelaskan kasus hukum ini: apa hak saya, apa pasal yang relevan, dan langkah hukum apa yang harus saya lakukan. Kasus saya: "
                         >
 
-                            <i class="fa-regular fa-lightbulb"></i>
+                            <i class="fa-solid fa-scale-balanced"></i>
 
                             <div>
-                                <strong>Mencari ide</strong>
-                                <small>Temukan inspirasi baru</small>
+                                <strong>Konsultasi Hukum</strong>
+                                <small>Analisis hukum & langkah praktis</small>
                             </div>
 
                             <i class="fa-solid fa-arrow-up-right-from-square arrow"></i>
 
                         </button>
 
-
                         <button
                             class="suggestion-card"
                             type="button"
-                            data-prompt="Bantu saya membuat jadwal belajar pemrograman Python selama 30 hari."
+                            data-prompt="Bantu saya membuat skripsi / tugas akhir secara bertahap. Mulai dari TAHAP A - Analisis: tujuan, rumusan masalah, dan metode yang cocok. Judul / topik saya: "
                         >
 
-                            <i class="fa-regular fa-calendar"></i>
+                            <i class="fa-regular fa-file-lines"></i>
 
                             <div>
-                                <strong>Membuat rencana</strong>
-                                <small>Atur kegiatan dan pekerjaan</small>
+                                <strong>Bimbingan Skripsi</strong>
+                                <small>Dibimbing tahap demi tahap</small>
                             </div>
 
                             <i class="fa-solid fa-arrow-up-right-from-square arrow"></i>
@@ -344,20 +427,35 @@
 
                 </div>
 
-
                 <!-- CHAT MESSAGES -->
                 <div
                     class="messages"
                     id="messages"
                 ></div>
 
+                <!-- 5. INDIKATOR MENGETIK - DITAMBAH -->
+                <div class="typing-indicator" id="typingIndicator" style="display: none;" aria-live="polite">
+                    <div class="typing-avatar">
+                        <i class="fa-solid fa-a"></i>
+                    </div>
+                    <div class="typing-bubble">
+                        <span>April sedang berpikir</span>
+                        <span class="typing-dots"><i></i><i></i><i></i></span>
+                    </div>
+                </div>
+
             </div>
 
         </section>
 
-
         <!-- INPUT -->
         <footer class="input-section">
+
+            <!-- 2. INFO PERAN AKTIF - DITAMBAH DI ATAS INPUT -->
+            <div class="active-role-bar" id="activeRoleBar" style="display: none;">
+                <span><i class="fa-solid fa-graduation-cap"></i> Mode: <strong id="activeRoleName">Profesor Universal</strong></span>
+                <button type="button" id="clearRoleBtn" title="Kembali ke mode umum">✕ Batalkan peran</button>
+            </div>
 
             <div class="input-wrapper">
 
@@ -366,11 +464,10 @@
                     <textarea
                         id="messageInput"
                         rows="1"
-                        placeholder="Tulis pesan..."
+                        placeholder="Tulis pesan... Coba: Bertindaklah sebagai dokter terbaik..."
                         aria-label="Tulis pesan"
                         maxlength="8000"
                     ></textarea>
-
 
                     <div class="input-actions">
 
@@ -381,7 +478,6 @@
                             <span>Enter untuk mengirim</span>
 
                         </div>
-
 
                         <button
                             class="send-button"
@@ -401,7 +497,6 @@
 
             </div>
 
-
             <div class="disclaimer">
                 Periksa kembali informasi penting sebelum digunakan.
             </div>
@@ -412,19 +507,16 @@
 
 </div>
 
-
 <!-- MOBILE OVERLAY -->
 <div
     class="mobile-overlay"
     id="mobileOverlay"
 ></div>
 
+<!-- 4. JAVASCRIPT LIBRARIES - VERSI DIKUNCI, BIAR AMAN -->
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
 
-<!-- JAVASCRIPT LIBRARIES -->
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-
-<script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
-
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.8/dist/purify.min.js"></script>
 
 <!-- APRIL GPT JAVASCRIPT -->
 <script
