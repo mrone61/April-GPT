@@ -38,7 +38,7 @@ from database.db_manager import DATABASE_PATH, init_db
 # =========================================================
 # APRIL GPT
 # FLASK APPLICATION
-# Authentication + Email OTP
+# Authentication + Email OTP Register & Login
 # Case-Sensitive Login
 # CSRF Protection
 # Gemini AI Integration
@@ -92,7 +92,7 @@ def generate_otp():
     length = getattr(Config, "OTP_LENGTH", 6)
     return "".join([str(random.randint(0, 9)) for _ in range(length)])
 
-def send_otp_email(to_email, otp_code):
+def send_otp_email(to_email, otp_code, purpose="register"):
     """Kirim OTP via Gmail SMTP dari Config / .env"""
     if not Config.SMTP_USER or not Config.SMTP_PASS:
         print("SMTP NOT CONFIGURED: SMTP_USER / SMTP_PASS kosong di .env")
@@ -102,19 +102,29 @@ def send_otp_email(to_email, otp_code):
         msg = MIMEMultipart()
         msg["From"] = Config.SMTP_FROM
         msg["To"] = to_email
-        msg["Subject"] = "Kode OTP April GPT - Verifikasi Akun"
+
+        if purpose == "login":
+            msg["Subject"] = "Kode OTP Login April GPT"
+            title = "Kode OTP Login"
+            note = "Seseorang mencoba login ke akun April GPT kamu."
+        else:
+            msg["Subject"] = "Kode OTP April GPT - Verifikasi Akun"
+            title = "Kode OTP Verifikasi Akun"
+            note = "Terima kasih sudah mendaftar di April GPT."
 
         body = f"""
 Halo,
 
-Kode OTP April GPT kamu adalah:
+{note}
+
+{title} kamu adalah:
 
 {otp_code}
 
 Kode ini berlaku {getattr(Config, 'OTP_EXPIRE_MINUTES', 5)} menit.
 Jangan bagikan kode ini ke siapapun.
 
-Jika kamu tidak merasa mendaftar, abaikan email ini.
+Jika kamu tidak merasa melakukan ini, abaikan email ini.
 
 - April GPT
 """
@@ -126,7 +136,7 @@ Jika kamu tidak merasa mendaftar, abaikan email ini.
         server.send_message(msg)
         server.quit()
 
-        print(f"OTP SENT TO {to_email} VIA {Config.SMTP_USER}")
+        print(f"OTP [{purpose}] SENT TO {to_email} VIA {Config.SMTP_USER}")
         return True, None
 
     except Exception as e:
@@ -166,14 +176,12 @@ def initialize_database():
             )
         """)
 
-        # Migrasi DB lama: tambah kolom email jika belum ada
         cols = [c[1] for c in connection.execute("PRAGMA table_info(users)").fetchall()]
         if "email" not in cols:
             connection.execute("ALTER TABLE users ADD COLUMN email TEXT")
         if "email_verified" not in cols:
             connection.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0")
 
-        # Tabel OTP
         connection.execute("""
             CREATE TABLE IF NOT EXISTS otp_codes (
                 id TEXT PRIMARY KEY,
@@ -203,7 +211,7 @@ def initialize_database():
         print("=" * 60)
         print("STATUS    : CONNECTED")
         print("DATABASE  :", DATABASE_PATH)
-        print("AUTH      : ENABLED + EMAIL OTP")
+        print("AUTH      : ENABLED + EMAIL OTP REGISTER & LOGIN")
         print("SMTP      :", Config.SMTP_USER)
         print("OWNERSHIP : ENABLED")
         print("CSRF      : ENABLED")
@@ -387,19 +395,15 @@ def register():
                     if existing_email:
                         error = "Email sudah digunakan."
                     else:
-                        # Buat OTP
                         otp = generate_otp()
                         expires = datetime.now() + timedelta(minutes=getattr(Config, "OTP_EXPIRE_MINUTES", 5))
-                        # Hapus OTP lama yg belum dipakai
                         connection.execute("DELETE FROM otp_codes WHERE email = ? AND used = 0", (email,))
                         connection.execute("INSERT INTO otp_codes (id, email, otp_code, purpose, expires_at, used) VALUES (?, ?, ?, 'register', ?, 0)", (generate_id(), email, otp, expires.strftime("%Y-%m-%d %H:%M:%S")))
                         connection.commit()
-
-                        ok, err = send_otp_email(email, otp)
+                        ok, err = send_otp_email(email, otp, purpose="register")
                         if not ok:
                             error = f"Gagal kirim OTP: {err}. Cek .env SMTP_PASS."
                         else:
-                            # Simpan data pending di session
                             session["pending_username"] = username
                             session["pending_email"] = email
                             session["pending_password_hash"] = generate_password_hash(password)
@@ -417,7 +421,7 @@ def register():
     return render_template("register.html", error=error)
 
 # =========================================================
-# 13b. VERIFY OTP
+# 13b. VERIFY OTP REGISTER
 # =========================================================
 
 @app.route("/verify-otp", methods=["GET", "POST"])
@@ -435,7 +439,7 @@ def verify_otp():
         else:
             connection = get_db_connection()
             try:
-                row = connection.execute("SELECT * FROM otp_codes WHERE email = ? AND otp_code = ? AND used = 0 ORDER BY created_at DESC LIMIT 1", (email, otp_input)).fetchone()
+                row = connection.execute("SELECT * FROM otp_codes WHERE email = ? AND otp_code = ? AND purpose = 'register' AND used = 0 ORDER BY created_at DESC LIMIT 1", (email, otp_input)).fetchone()
                 if not row:
                     error = "Kode OTP salah atau sudah dipakai."
                 else:
@@ -443,25 +447,17 @@ def verify_otp():
                     if datetime.now() > expires:
                         error = "Kode OTP sudah kedaluwarsa. Minta kode baru."
                     else:
-                        # Buat akun
                         user_id = generate_id()
                         username = session.get("pending_username")
                         pw_hash = session.get("pending_password_hash")
                         connection.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row["id"],))
                         connection.execute("INSERT INTO users (id, username, email, password, email_verified, created_at) VALUES (?, ?, ?, ?, 1, CURRENT_TIMESTAMP)", (user_id, username, email, pw_hash))
                         connection.commit()
-                        # Clear pending
                         session.pop("pending_username", None)
                         session.pop("pending_email", None)
                         session.pop("pending_password_hash", None)
-                        # Auto login
-                        session.clear()
-                        session["user_id"] = user_id
-                        session["username"] = username
-                        session.permanent = True
-                        generate_csrf_token()
                         print(f"USER REGISTERED VIA OTP: {username} / {email}")
-                        return redirect(url_for("index"))
+                        return redirect(url_for("login"))
             except Exception as e:
                 connection.rollback()
                 print("VERIFY OTP ERROR:", e)
@@ -485,13 +481,13 @@ def resend_otp():
         connection.commit()
     finally:
         connection.close()
-    ok, err = send_otp_email(email, otp)
+    ok, err = send_otp_email(email, otp, purpose="register")
     if not ok:
         return render_template("verify_otp.html", error=f"Gagal kirim ulang OTP: {err}", email=email)
     return render_template("verify_otp.html", error=None, email=email, success="Kode OTP baru sudah dikirim ke email kamu.")
 
 # =========================================================
-# 14. LOGIN USER — CASE SENSITIVE
+# 14. LOGIN USER — CASE SENSITIVE + OTP
 # =========================================================
 
 @app.route("/login", methods=["GET", "POST"])
@@ -513,19 +509,27 @@ def login():
         if not error:
             connection = get_db_connection()
             try:
-                user = connection.execute("SELECT id, username, password FROM users WHERE username COLLATE BINARY = ?", (username,)).fetchone()
+                user = connection.execute("SELECT id, username, email, password FROM users WHERE username COLLATE BINARY = ?", (username,)).fetchone()
                 if not user:
                     error = "Username atau password salah."
                 elif not check_password_hash(user["password"], password):
                     error = "Username atau password salah."
+                elif not user["email"]:
+                    error = "Akun lama belum ada email. Silakan daftar ulang dengan email."
                 else:
-                    session.clear()
-                    session["user_id"] = user["id"]
-                    session["username"] = user["username"]
-                    session.permanent = True
-                    generate_csrf_token()
-                    print(f"LOGIN SUCCESS: {user['username']}")
-                    return redirect(url_for("index"))
+                    otp = generate_otp()
+                    expires = datetime.now() + timedelta(minutes=getattr(Config, "OTP_EXPIRE_MINUTES", 5))
+                    connection.execute("DELETE FROM otp_codes WHERE email = ? AND used = 0", (user["email"],))
+                    connection.execute("INSERT INTO otp_codes (id, email, otp_code, purpose, expires_at, used) VALUES (?, ?, ?, 'login', ?, 0)", (generate_id(), user["email"], otp, expires.strftime("%Y-%m-%d %H:%M:%S")))
+                    connection.commit()
+                    ok, err = send_otp_email(user["email"], otp, purpose="login")
+                    if not ok:
+                        error = f"Gagal kirim OTP login: {err}. Cek .env SMTP_PASS."
+                    else:
+                        session["pending_login_user_id"] = user["id"]
+                        session["pending_login_username"] = user["username"]
+                        session["pending_login_email"] = user["email"]
+                        return redirect(url_for("verify_login_otp"))
             except Exception as database_error:
                 print("LOGIN DATABASE ERROR:", database_error)
                 traceback.print_exc()
@@ -533,6 +537,75 @@ def login():
             finally:
                 connection.close()
     return render_template("login.html", error=error)
+
+# =========================================================
+# 14b. VERIFY LOGIN OTP
+# =========================================================
+
+@app.route("/verify-login-otp", methods=["GET", "POST"])
+def verify_login_otp():
+    if session.get("user_id"):
+        return redirect(url_for("index"))
+    if not session.get("pending_login_email"):
+        return redirect(url_for("login"))
+    error = None
+    email = session.get("pending_login_email")
+    if request.method == "POST":
+        otp_input = request.form.get("otp", "").strip()
+        if not otp_input or len(otp_input) != getattr(Config, "OTP_LENGTH", 6):
+            error = "Kode OTP tidak valid."
+        else:
+            connection = get_db_connection()
+            try:
+                row = connection.execute("SELECT * FROM otp_codes WHERE email = ? AND otp_code = ? AND purpose = 'login' AND used = 0 ORDER BY created_at DESC LIMIT 1", (email, otp_input)).fetchone()
+                if not row:
+                    error = "Kode OTP salah atau sudah dipakai."
+                else:
+                    expires = datetime.strptime(row["expires_at"], "%Y-%m-%d %H:%M:%S")
+                    if datetime.now() > expires:
+                        error = "Kode OTP sudah kedaluwarsa. Minta kode baru."
+                    else:
+                        user_id = session.get("pending_login_user_id")
+                        username = session.get("pending_login_username")
+                        connection.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row["id"],))
+                        connection.commit()
+                        session.pop("pending_login_user_id", None)
+                        session.pop("pending_login_username", None)
+                        session.pop("pending_login_email", None)
+                        session.clear()
+                        session["user_id"] = user_id
+                        session["username"] = username
+                        session.permanent = True
+                        generate_csrf_token()
+                        print(f"LOGIN OTP SUCCESS: {username} / {email}")
+                        return redirect(url_for("index"))
+            except Exception as e:
+                connection.rollback()
+                print("VERIFY LOGIN OTP ERROR:", e)
+                traceback.print_exc()
+                error = "Terjadi kesalahan saat verifikasi OTP login."
+            finally:
+                connection.close()
+    return render_template("verify_login_otp.html", error=error, email=email)
+
+@app.route("/resend-login-otp", methods=["POST"])
+def resend_login_otp():
+    email = session.get("pending_login_email")
+    if not email:
+        return redirect(url_for("login"))
+    otp = generate_otp()
+    expires = datetime.now() + timedelta(minutes=getattr(Config, "OTP_EXPIRE_MINUTES", 5))
+    connection = get_db_connection()
+    try:
+        connection.execute("DELETE FROM otp_codes WHERE email = ? AND used = 0", (email,))
+        connection.execute("INSERT INTO otp_codes (id, email, otp_code, purpose, expires_at, used) VALUES (?, ?, ?, 'login', ?, 0)", (generate_id(), email, otp, expires.strftime("%Y-%m-%d %H:%M:%S")))
+        connection.commit()
+    finally:
+        connection.close()
+    ok, err = send_otp_email(email, otp, purpose="login")
+    if not ok:
+        return render_template("verify_login_otp.html", error=f"Gagal kirim ulang OTP: {err}", email=email)
+    return render_template("verify_login_otp.html", error=None, email=email, success="Kode OTP login baru sudah dikirim ke email kamu.")
 
 # =========================================================
 # 15. LOGOUT USER
@@ -875,7 +948,7 @@ if __name__ == "__main__":
     print("GEMINI:", "INITIALIZED" if client else "DISCONNECTED")
     print("DATABASE:", "CONNECTED" if check_database_connection() else "DISCONNECTED")
     print("SMTP:", Config.SMTP_USER)
-    print("AUTHENTICATION : ENABLED + OTP")
+    print("AUTHENTICATION : ENABLED + OTP REGISTER & LOGIN")
     print("USER ISOLATION : ENABLED")
     print("CSRF PROTECTION: ENABLED")
     print("USERNAME       : CASE-SENSITIVE")
