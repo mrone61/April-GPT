@@ -1,47 +1,30 @@
 <!DOCTYPE html>
 <html lang="id">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <meta name="theme-color" content="#191b1f">
+    <meta name="theme-color" content="#171717">
     <meta name="description" content="April GPT - Profesor Universal. Asisten AI yang mampu berperan sebagai Dokter, Pengacara, Dosen, Programmer, dan ahli di semua bidang.">
-
     <meta property="og:title" content="April GPT - Profesor Universal">
     <meta property="og:description" content="Tanyakan apapun kepada April GPT. Dokter, Pengacara, Dosen, Programmer, semua dalam satu AI.">
     <meta property="og:type" content="website">
     <meta name="author" content="Lina Aprilia Sabarofek">
-
     <meta name="csrf-token" content="{{ csrf_token() }}">
-
     <title>April GPT </title>
-
-    <!-- CSS -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
-
-    <!-- GOOGLE FONTS -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
-    <!-- FONT AWESOME -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 </head>
-
 <body>
-
 <div class="app-container">
 
-    <!-- SIDEBAR -->
+    <!-- SIDEBAR - BERSIH, HANYA PERCAKAPAN BARU + RIWAYAT -->
     <aside class="sidebar" id="sidebar">
-
-        <!-- SIDEBAR HEADER - TETAP DI ATAS -->
         <div class="sidebar-header">
             <div class="brand">
-                <div class="brand-icon">
-                    <i class="fa-solid fa-a"></i>
-                </div>
+                <div class="brand-icon"><i class="fa-solid fa-a"></i></div>
                 <div class="brand-info">
                     <h2>April<span> GPT</span></h2>
                     <small>Profesor Universal</small>
@@ -52,66 +35,11 @@
             </button>
         </div>
 
-        <!-- NEW CHAT - TETAP DI ATAS -->
         <button class="new-chat-button" id="newChat" type="button">
-            <i class="fa-solid fa-plus"></i>
-            <span>Percakapan baru</span>
+            <i class="fa-solid fa-plus"></i><span>Percakapan baru</span>
         </button>
 
-        <!-- MENU - TETAP DI ATAS, TIDAK DI-SCROLL -->
-        <div class="sidebar-section">
-            <div class="section-label">MENU</div>
-            <button class="sidebar-link active" id="chatMenu" type="button" data-nav>
-                <i class="fa-regular fa-message"></i>
-                <span>Chat</span>
-            </button>
-            <button class="sidebar-link" id="themeToggle" type="button" title="Ganti mode terang / gelap">
-                <i class="fa-regular fa-sun"></i>
-                <span id="themeToggleText">Mode Terang</span>
-            </button>
-            <button class="sidebar-link" id="clearChat" type="button" data-action="clear-chat">
-                <i class="fa-regular fa-trash-can"></i>
-                <span>Hapus percakapan</span>
-            </button>
-        </div>
-
-        <!-- MODE PROFESOR - DIPINDAH KE SINI, DI LUAR SCROLL, JADI SELALU KELIHATAN -->
-        <div class="sidebar-section sidebar-professor">
-            <div class="section-label">MODE PROFESOR</div>
-            <p class="sidebar-hint">Pilih peran, April akan menjawab sebagai ahli tersebut:</p>
-
-            <button class="sidebar-link professor-mode-btn" type="button" data-prompt="Bertindaklah sebagai dokter terbaik. Jelaskan dengan analisis profesor, lengkap dengan kemungkinan penyebab, langkah yang harus dilakukan, dan kapan harus ke dokter. Pertanyaan saya: ">
-                <i class="fa-solid fa-stethoscope"></i>
-                <span>Dokter</span>
-            </button>
-
-            <button class="sidebar-link professor-mode-btn" type="button" data-prompt="Bertindaklah sebagai pengacara terbaik di Indonesia. Jelaskan dengan analisis hukum yang mendalam, lengkap dengan hak, kewajiban, dan langkah hukumnya. Pertanyaan saya: ">
-                <i class="fa-solid fa-scale-balanced"></i>
-                <span>Pengacara</span>
-            </button>
-
-            <button class="sidebar-link professor-mode-btn" type="button" data-prompt="Bertindaklah sebagai dosen terbaik. Jelaskan materi ini seperti kuliah profesor: mulai dari analogi sederhana, definisi, contoh nyata, kesalahan umum, dan latihan. Materi yang ingin saya pelajari: ">
-                <i class="fa-solid fa-graduation-cap"></i>
-                <span>Dosen</span>
-            </button>
-
-            <button class="sidebar-link professor-mode-btn" type="button" data-prompt="Bertindaklah sebagai programmer senior terbaik. Berikan solusi kode yang lengkap, aman, dan sesuai best practice, lengkap dengan penjelasan dan cara mengujinya. Permintaan saya: ">
-                <i class="fa-solid fa-code"></i>
-                <span>Programmer</span>
-            </button>
-
-            <button class="sidebar-link professor-mode-btn" type="button" data-prompt="Bertindaklah sebagai konsultan bisnis terbaik. Berikan analisis bisnis yang mendalam: peluang, risiko, strategi, dan langkah praktisnya. Pertanyaan bisnis saya: ">
-                <i class="fa-solid fa-chart-line"></i>
-                <span>Bisnis</span>
-            </button>
-
-            <button class="sidebar-link professor-mode-btn" type="button" data-prompt="Bertindaklah sebagai guru terbaik untuk anak dan pemula. Jelaskan dengan bahasa yang sangat sederhana, banyak contoh, dan langkah demi langkah. Yang ingin saya pelajari: ">
-                <i class="fa-solid fa-book-open"></i>
-                <span>Guru</span>
-            </button>
-        </div>
-
-        <!-- YANG DI-SCROLL CUMA RIWAYAT SAJA -->
+        <!-- RIWAYAT - SATU-SATUNYA YANG DI-SCROLL, HAPUS MANUAL LEWAT TONG SAMPAH DI SINI -->
         <div class="sidebar-scroll" id="sidebarScroll">
             <div class="sidebar-history">
                 <div class="section-label">RIWAYAT</div>
@@ -124,7 +52,6 @@
             </div>
         </div>
 
-        <!-- SIDEBAR FOOTER - TETAP DI BAWAH -->
         <div class="sidebar-footer">
             <div class="user-profile">
                 <div class="user-avatar" id="userAvatar" aria-label="Avatar pengguna">
@@ -141,13 +68,11 @@
             <br><br>
             <div class="footer-label">Powered By. Lina Aprilia Sabarofek</div>
         </div>
-
     </aside>
 
-    <!-- MAIN CONTENT -->
+    <!-- MAIN -->
     <main class="main-content">
-
-        <!-- TOPBAR -->
+        <!-- TOPBAR - BERSIH, TANPA BADGE PROFESOR MODE -->
         <header class="topbar">
             <div class="topbar-left">
                 <button class="icon-button menu-button" id="openSidebar" type="button" aria-label="Buka sidebar">
@@ -155,11 +80,8 @@
                 </button>
                 <div class="page-title">
                     <h3>Chat</h3>
-                    <span>April GPT </span>
+                    <span>April GPT - Profesor Universal</span>
                 </div>
-                <span class="professor-badge" id="professorBadge" title="April GPT dalam mode Profesor Universal">
-                    <i class="fa-solid fa-graduation-cap"></i> PROFESOR MODE
-                </span>
             </div>
             <div class="topbar-right">
                 <button class="stop-button" id="stopButton" type="button" title="Hentikan jawaban" aria-label="Hentikan jawaban" style="display: none;">
@@ -172,17 +94,15 @@
             </div>
         </header>
 
-        <!-- CHAT SECTION -->
         <section class="chat-section">
             <div class="chat-container" id="chatContainer">
-
-                <!-- WELCOME -->
                 <div class="welcome-screen" id="welcomeScreen">
                     <h1>Ada yang bisa <span>saya bantu?</span></h1>
                     <p class="welcome-description">
-                        Halo! Saya April GPT, Personal Assistant Anda. Saya dapat berperan sebagai Dokter, Pengacara, Dosen, Programmer, dan ahli di semua bidang. Silakan pilih peran atau tanyakan apapun.
+                        Halo! Saya April, Profesor Universal Anda. Saya dapat berperan sebagai Dokter, Pengacara, Dosen, Programmer, dan ahli di semua bidang. Silakan pilih peran atau tanyakan apapun.
                     </p>
 
+                    <!-- PERAN HANYA DI SINI, DI KOLOM PESAN -->
                     <div class="professor-quick-grid" id="professorQuickGrid">
                         <button class="professor-chip" type="button" data-prompt="Bertindaklah sebagai dokter terbaik. Jelaskan dengan analisis profesor, lengkap dengan kemungkinan penyebab, langkah yang harus dilakukan, dan kapan harus ke dokter. Pertanyaan saya: ">
                             <i class="fa-solid fa-stethoscope"></i> Dokter
@@ -228,10 +148,8 @@
                     </div>
                 </div>
 
-                <!-- CHAT MESSAGES -->
                 <div class="messages" id="messages"></div>
 
-                <!-- INDIKATOR MENGETIK -->
                 <div class="typing-indicator" id="typingIndicator" style="display: none;" aria-live="polite">
                     <div class="typing-avatar"><i class="fa-solid fa-a"></i></div>
                     <div class="typing-bubble">
@@ -239,16 +157,11 @@
                         <span class="typing-dots"><i></i><i></i><i></i></span>
                     </div>
                 </div>
-
             </div>
         </section>
 
         <!-- INPUT -->
         <footer class="input-section">
-            <div class="active-role-bar" id="activeRoleBar" style="display: none;">
-                <span><i class="fa-solid fa-graduation-cap"></i> Mode: <strong id="activeRoleName">Profesor Universal</strong></span>
-                <button type="button" id="clearRoleBtn" title="Kembali ke mode umum">✕ Batalkan peran</button>
-            </div>
             <div class="input-wrapper">
                 <div class="input-box">
                     <textarea id="messageInput" rows="1" placeholder="Tulis pesan... Coba: Bertindaklah sebagai dokter terbaik..." aria-label="Tulis pesan" maxlength="8000"></textarea>
@@ -259,25 +172,23 @@
                         </button>
                     </div>
                 </div>
+
+                <!-- TOMBOL MODE AKTIF - DIPINDAH KE BAWAH KOLOM CHAT, RATA TENGAH, BENTUK PIL KECIL -->
+                <div class="active-role-bar" id="activeRoleBar" style="display: none;">
+                    <span class="active-role-text"><i class="fa-solid fa-graduation-cap"></i> Mode: <strong id="activeRoleName">Profesor Universal</strong></span>
+                    <button type="button" id="clearRoleBtn" title="Kembali ke mode umum">✕ Batalkan Peran</button>
+                </div>
             </div>
             <div class="disclaimer">
-                Periksa kembali informasi penting sebelum digunakan.
+                Periksa kembali informasi penting sebelum digunakan. 
             </div>
         </footer>
-
     </main>
-
 </div>
 
-<!-- MOBILE OVERLAY -->
 <div class="mobile-overlay" id="mobileOverlay"></div>
-
-<!-- JAVASCRIPT LIBRARIES -->
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.8/dist/purify.min.js"></script>
-
-<!-- APRIL GPT JAVASCRIPT -->
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
-
 </body>
-                                           </html>
+    </html>
