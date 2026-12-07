@@ -51,11 +51,11 @@
             {% if error %}<div class="error-message" role="alert">{{ error }}</div>{% endif %}
             {% if success %}<div class="success-message" role="alert">{{ success }}</div>{% endif %}
             <form id="verifyForm" action="{{ url_for('verify_login_otp') }}" method="POST" autocomplete="off">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <div class="form-group"><label for="otp">Kode OTP Login</label><input type="text" id="otp" name="otp" class="form-control otp-input" placeholder="• • • • • •" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" required><p class="password-hint">Kode berlaku 5 menit. Jangan bagikan ke siapapun.</p></div>
                 <button type="submit" class="submit-button">Verifikasi & Login</button>
             </form>
-            <form action="{{ url_for('resend_login_otp') }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="resend-button">Kirim Ulang Kode OTP</button></form>
+            <form action="{{ url_for('resend_login_otp') }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit" class="resend-button">Kirim Ulang Kode OTP</button></form>
             <div class="auth-footer">Salah akun? <a href="{{ url_for('login') }}">Kembali ke Login</a></div>
         </section>
         <footer class="copyright">Powered By. MR ONE</footer>
