@@ -194,6 +194,50 @@ Powered by. MR ONE
         traceback.print_exc()
         return False, str(e)
 
+def send_login_success_email(to_email, username):
+    if not Config.SMTP_USER or not Config.SMTP_PASS:
+        print("SMTP NOT CONFIGURED: skip email login berhasil")
+        return False
+    try:
+        login_time = datetime.now().strftime("%d %B %Y, %H:%M WIB")
+        try:
+            login_ip = request.remote_addr or "Tidak diketahui"
+        except Exception:
+            login_ip = "Tidak diketahui"
+        msg = MIMEMultipart()
+        msg["From"] = Config.SMTP_FROM
+        msg["To"] = to_email
+        msg["Subject"] = "Login Berhasil - April GPT"
+        body = f"""
+Halo {username},
+
+Kamu baru saja berhasil login ke April GPT.
+
+Waktu login : {login_time}
+IP Address  : {login_ip}
+Akun        : {username} ({to_email})
+
+Jika ini memang kamu, abaikan email ini.
+Jika ini BUKAN kamu, segera login dan ganti password kamu.
+
+Jangan bagikan email ini ke siapapun.
+
+- April GPT
+Powered by. MR ONE
+"""
+        msg.attach(MIMEText(body, "plain"))
+        server = smtplib.SMTP(Config.SMTP_HOST, Config.SMTP_PORT, timeout=20)
+        server.starttls()
+        server.login(Config.SMTP_USER, Config.SMTP_PASS)
+        server.send_message(msg)
+        server.quit()
+        print(f"LOGIN SUCCESS EMAIL SENT TO {to_email}")
+        return True
+    except Exception as e:
+        print("SEND LOGIN SUCCESS EMAIL ERROR:", e)
+        traceback.print_exc()
+        return False
+
 def validate_email(email):
     if not isinstance(email, str):
         return None, "Email tidak valid."
@@ -587,6 +631,10 @@ def verify_login_otp():
                     session.permanent = True
                     generate_csrf_token()
                     print(f"LOGIN OTP SUCCESS: {username} / {email} IP={request.remote_addr}")
+                    try:
+                        send_login_success_email(email, username)
+                    except Exception:
+                        pass
                     return redirect(url_for("index"))
                 except Exception as e:
                     print("VERIFY LOGIN OTP ERROR:", e)
@@ -1006,6 +1054,7 @@ if __name__ == "__main__":
     print("USERNAME       : CASE-SENSITIVE")
     print("SESSION        : 12 JAM")
     print("DELETE ACCOUNT : ENABLED - Opsi B (HAPUS + Password + OTP + Projects)")
+    print("LOGIN EMAIL    : ENABLED - Kirim Email Login Berhasil")
     print("Powered by. MR ONE")
     print("DEBUG MODE     :", "ENABLED - JANGAN DI PRODUCTION" if _debug else "DISABLED - AMAN")
     print("=" * 60)
