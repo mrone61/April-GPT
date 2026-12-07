@@ -8,7 +8,7 @@
     <meta property="og:title" content="April GPT - Profesor Universal">
     <meta property="og:description" content="Tanyakan apapun kepada April GPT. Dokter, Pengacara, Dosen, Programmer, semua dalam satu AI.">
     <meta property="og:type" content="website">
-    <meta name="author" content="MR ONE">
+    <meta name="author" content="April GPT">
     <meta name="csrf-token" content="{{ csrf_token }}">
     <title>April GPT</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -16,6 +16,72 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+    <style>
+        /* ===== APRIL GPT - BAHASA & SUARA (BARU) ===== */
+        /* Tombol ganti bahasa di topbar */
+        .lang-switch {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            background: #2a2a2a;
+            border: 1px solid #3a3a3a;
+            border-radius: 999px;
+            padding: 3px;
+        }
+        .lang-switch button {
+            border: 0;
+            background: transparent;
+            color: #a1a1aa;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 6px 12px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all .2s;
+        }
+        .lang-switch button.active {
+            background: #fff;
+            color: #171717;
+        }
+        .lang-switch button:hover { color: #fff; }
+        .lang-switch button.active:hover { color: #171717; }
+
+        /* Bar tombol di bawah jawaban AI - nempel di dalam bubble AI */
+        .ai-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid #e5e5e5;
+        }
+        .ai-actions button {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            border: 1px solid #e5e5e5;
+            background: #f8f8f8;
+            color: #333;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 10px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all .2s;
+        }
+        .ai-actions button:hover { background: #eee; border-color: #d4d4d4; }
+        .ai-actions button.is-speaking {
+            background: #171717;
+            color: #fff;
+            border-color: #171717;
+        }
+        .ai-actions button:disabled { opacity: .6; cursor: wait; }
+        @media (max-width: 600px) {
+            .lang-switch button { padding: 6px 9px; font-size: 11px; }
+        }
+    </style>
 </head>
 <body>
 <div class="app-container">
@@ -51,7 +117,7 @@
             </div>
             <br>
             <br>
-            <div class="footer-label">Powered by. MR ONE</div>
+            <div class="footer-label">April GPT</div>
         </div>
     </aside>
 
@@ -62,6 +128,11 @@
                 <div class="page-title"><h3>Chat</h3><span>April GPT</span></div>
             </div>
             <div class="topbar-right">
+                <!-- BARU: Pilihan Bahasa Global - ID / EN -->
+                <div class="lang-switch" id="langSwitch" role="group" aria-label="Pilih bahasa">
+                    <button type="button" data-lang="id" class="active" title="Bahasa Indonesia">🇮🇩 ID</button>
+                    <button type="button" data-lang="en" title="English">🇺🇸 EN</button>
+                </div>
                 <button class="stop-button" id="stopButton" type="button" title="Hentikan jawaban" aria-label="Hentikan jawaban" style="display: none;"><i class="fa-solid fa-stop"></i> Hentikan</button>
                 <div class="connection-status"><span class="status-dot"></span><span>Checking...</span></div>
             </div>
@@ -136,7 +207,7 @@
             </button>
         </div>
         <p class="settings-note">Mau ganti password? Logout dulu, lalu pakai <strong>Lupa Password</strong> di halaman Login. Penghapusan akun bersifat permanen dan tidak dapat dibatalkan.</p>
-        <div class="footer-label settings-footer-label">Powered by. MR ONE</div>
+        <div class="footer-label settings-footer-label">April GPT</div>
     </div>
 </div>
 
@@ -180,7 +251,7 @@
                 <button class="settings-delete-button" id="confirmDeleteAccountButton" type="submit" disabled>Hapus Akun Permanen</button>
             </div>
         </form>
-        <div class="footer-label settings-footer-label">Powered by. MR ONE</div>
+        <div class="footer-label settings-footer-label">April GPT</div>
     </div>
 </div>
 
