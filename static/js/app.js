@@ -57,10 +57,12 @@ let deleteOtpCountdown = null;
 let deleteOtpSecondsLeft = 0;
 let isDeletingAccount = false;
 
-// ===== APRIL GPT - SPEAKER ENGLISH ONLY =====
-// Teks chat = Bahasa Indonesia, klik 🔊 = dibacain Bahasa Inggris
+// ===== APRIL GPT - SPEAKER ENGLISH ONLY - ANTRI PER KALIMAT =====
 let currentSpeakingButton = null;
 let isTranslating = false;
+let speechQueue = [];
+let isSpeakingQueue = false;
+let currentUtterance = null;
 
 function cleanTextForSpeech(text) {
     if (!text) return "";
@@ -80,9 +82,34 @@ function cleanTextForSpeech(text) {
     return out.slice(0, 8000);
 }
 
+function splitToSentences(text) {
+    const cleaned = cleanTextForSpeech(text);
+    const sentences = cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [cleaned];
+    const chunks = [];
+    let current = "";
+    sentences.forEach(s => {
+        s = s.trim();
+        if (!s) return;
+        if ((current + " " + s).length > 180) {
+            if (current) chunks.push(current);
+            current = s;
+        } else {
+            current = current ? current + " " + s : s;
+        }
+    });
+    if (current) chunks.push(current);
+    return chunks;
+}
+
 function stopSpeaking() {
+    speechQueue = [];
+    isSpeakingQueue = false;
+    if (currentUtterance) {
+        try { window.speechSynthesis.cancel(); } catch(e) {}
+        currentUtterance = null;
+    }
     if ("speechSynthesis" in window) {
-        try { window.speechSynthesis.cancel(); } catch (e) {}
+        try { window.speechSynthesis.cancel(); } catch(e) {}
     }
     document.querySelectorAll(".ai-actions button.is-speaking").forEach(b => {
         b.classList.remove("is-speaking");
@@ -91,45 +118,48 @@ function stopSpeaking() {
     currentSpeakingButton = null;
 }
 
-function speakTextEnglish(rawText, button) {
-    if (!("speechSynthesis" in window)) {
-        alert("Browser HP kamu tidak mendukung suara. Coba pakai Chrome terbaru.");
+function playNextChunk(button) {
+    if (speechQueue.length === 0) {
+        isSpeakingQueue = false;
+        if (button) {
+            button.classList.remove("is-speaking");
+            if (button.dataset.originalHtml) button.innerHTML = button.dataset.originalHtml;
+            if (currentSpeakingButton === button) currentSpeakingButton = null;
+        }
         return;
     }
-    const text = cleanTextForSpeech(rawText);
-    if (!text) return;
-    stopSpeaking();
-    const utterance = new SpeechSynthesisUtterance(text);
+    const chunk = speechQueue.shift();
+    const utterance = new SpeechSynthesisUtterance(chunk);
     utterance.lang = "en-US";
-    utterance.rate = 1;
+    utterance.rate = 0.95;
     utterance.pitch = 1;
     utterance.volume = 1;
     try {
         const voices = window.speechSynthesis.getVoices() || [];
         const voice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith("en")) || null;
         if (voice) utterance.voice = voice;
-    } catch (e) {}
+    } catch(e) {}
+    currentUtterance = utterance;
+    utterance.onend = () => { playNextChunk(button); };
+    utterance.onerror = () => { playNextChunk(button); };
+    window.speechSynthesis.speak(utterance);
+}
+
+function speakTextEnglish(rawText, button) {
+    if (!("speechSynthesis" in window)) {
+        alert("Browser HP kamu tidak mendukung suara. Coba pakai Chrome terbaru.");
+        return;
+    }
+    stopSpeaking();
+    speechQueue = splitToSentences(rawText);
+    if (speechQueue.length === 0) return;
     if (button) {
         if (!button.dataset.originalHtml) button.dataset.originalHtml = button.innerHTML;
         button.classList.add("is-speaking");
-        button.innerHTML = `🔊`;
         currentSpeakingButton = button;
     }
-    utterance.onend = () => {
-        if (button) {
-            button.classList.remove("is-speaking");
-            if (button.dataset.originalHtml) button.innerHTML = button.dataset.originalHtml;
-            if (currentSpeakingButton === button) currentSpeakingButton = null;
-        }
-    };
-    utterance.onerror = () => {
-        if (button) {
-            button.classList.remove("is-speaking");
-            if (button.dataset.originalHtml) button.innerHTML = button.dataset.originalHtml;
-            if (currentSpeakingButton === button) currentSpeakingButton = null;
-        }
-    };
-    window.speechSynthesis.speak(utterance);
+    isSpeakingQueue = true;
+    playNextChunk(button);
 }
 
 async function speakEnglish(originalText, button) {
@@ -250,7 +280,6 @@ async function loadCurrentUser() {
     currentUser = data.user;
     currentStorageKey = STORAGE_PREFIX + String(currentUser.id);
     updateUserInterface(currentUser);
-    console.log("APRIL GPT: User authenticated.", currentUser.username);
     return currentUser;
 }
 
@@ -469,7 +498,6 @@ function addMessage(role, content, createdAt = null) {
     if (role === "ai") {
         const actions = document.createElement("div");
         actions.className = "message-actions ai-actions";
-        // CUMA 2 TOMBOL, EMOJI SAJA, TANPA TEKS
         const speakBtn = document.createElement("button");
         speakBtn.type = "button";
         speakBtn.className = "ai-emoji-btn";
@@ -776,7 +804,6 @@ async function sendMessage(customMessage = null) {
     addMessage("user", message);
     if (messageInput) { messageInput.value = ""; messageInput.style.height = "30px"; }
     setLoading(true); showTyping();
-    const startTime = performance.now();
     currentChatController = new AbortController();
     try {
         const payload = { message, conversation_id: currentConversationId };
@@ -786,8 +813,6 @@ async function sendMessage(customMessage = null) {
         if (data.conversation_id) saveCurrentConversationId(data.conversation_id);
         removeTyping(); addMessage("ai", answer);
         updateActiveHistoryItem(); await refreshConversationList();
-        const elapsed = (performance.now() - startTime) / 1000;
-        console.log(`%c APRIL GPT RESPONSE: ${elapsed.toFixed(2)} SECONDS `, "background:#27e69a;color:#080b0f;padding:8px;font-weight:bold;");
     } catch (error) {
         removeTyping();
         if (error.name === "AbortError") {
