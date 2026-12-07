@@ -39,7 +39,6 @@
         .submit-button:active { transform: translateY(0); }
         .submit-button:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
         .submit-button:focus-visible, .toggle-password:focus-visible, .auth-footer a:focus-visible, .forgot-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-        /* LUPA PASSWORD DI BAWAH TOMBOL LOGIN - RAPI & PROFESIONAL */
         .forgot-wrap { margin-top: 16px; text-align: center; }
         .forgot-link { background: none; border: none; color: var(--accent); cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 700; padding: 4px 8px; }
         .forgot-link:hover { text-decoration: underline; }
@@ -49,7 +48,6 @@
         .security-note { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 21px; color: #7e8792; font-size: 11px; }
         .security-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
         .copyright { margin-top: 27px; text-align: center; color: #646c77; font-size: 10px; letter-spacing: 0.5px; }
-        /* MODAL LUPA PASSWORD */
         .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 50; }
         .modal { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(100% - 36px); max-width: 440px; max-height: 92vh; overflow-y: auto; padding: 28px; border: 1px solid var(--border); border-radius: 17px; background: #202329; z-index: 51; box-shadow: 0 20px 65px rgba(0,0,0,0.4); }
         .modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
@@ -105,7 +103,6 @@
                 </div>
                 <button type="submit" class="submit-button">Login ke April GPT</button>
             </form>
-            <!-- LUPA PASSWORD DI BAWAH TOMBOL LOGIN -->
             <div class="forgot-wrap">
                 <button type="button" class="forgot-link" id="openForgotBtn">Lupa Password?</button>
             </div>
@@ -116,7 +113,6 @@
         <footer class="copyright">Powered By. MR ONE</footer>
     </main>
 
-    <!-- MODAL LUPA PASSWORD -->
     <div class="modal-overlay" id="forgotOverlay"></div>
     <div class="modal" id="forgotModal" role="dialog" aria-modal="true" aria-labelledby="forgotTitle">
         <div class="modal-header">
@@ -228,8 +224,8 @@
             step3Form.style.display = n === 3 ? "block" : "none";
             stepDots.forEach((d, i) => d.classList.toggle("active", i < n));
             if (n === 1) forgotDesc.textContent = "Masukkan email akun kamu, kami kirim kode OTP untuk reset password.";
-            if (n === 2) forgotDesc.textContent = "Masukkan 6 digit kode OTP yang dikirim ke " + forgotEmail;
-            if (n === 3) forgotDesc.textContent = "Buat password baru untuk akun " + forgotEmail;
+            if (n === 2) forgotDesc.textContent = "Masukkan 6 digit kode OTP yang dikirim ke " + (forgotEmail || "email kamu");
+            if (n === 3) forgotDesc.textContent = "Buat password baru untuk akun " + (forgotEmail || "kamu");
         }
         function openForgot() {
             forgotModal.style.display = "block";
@@ -280,21 +276,32 @@
         forgotOverlay.addEventListener("click", closeForgot);
         document.addEventListener("keydown", (e) => { if (e.key === "Escape" && forgotModal.style.display === "block") closeForgot(); });
 
+        // FIX UTAMA: Step 1 - Email tidak terdaftar / sudah dihapus -> JANGAN pindah ke Step 2
         step1Form.addEventListener("submit", async (e) => {
             e.preventDefault();
             showForgotError("");
+            showForgotSuccess("");
             const email = forgotEmailInput.value.trim().toLowerCase();
             if (!email || !email.includes("@")) { showForgotError("Format email tidak valid."); return; }
             const btn = document.getElementById("forgotStep1Btn");
             btn.disabled = true; btn.textContent = "Mengirim...";
             try {
                 const data = await forgotApi("/api/auth/forgot-password-request", { email });
+                // Cuma kalau API success === true baru boleh pindah ke Step 2
+                if (!data.success) throw new Error(data.error || "Email tidak terdaftar.");
                 forgotEmail = email;
                 showForgotSuccess(data.message || "Kode OTP sudah dikirim ke email kamu.");
                 showStep(2);
                 startForgotCountdown();
                 setTimeout(() => forgotOtpInput.focus(), 100);
-            } catch (err) { showForgotError(err.message); }
+            } catch (err) {
+                // FIX: Tetap di Step 1, jangan loncat ke OTP
+                forgotEmail = "";
+                if (forgotCountdown) { clearInterval(forgotCountdown); forgotCountdown = null; }
+                showStep(1);
+                showForgotError(err.message || "Email tidak terdaftar / tidak ditemukan. Periksa lagi email kamu atau daftar akun baru.");
+                forgotEmailInput.focus();
+            }
             finally { btn.disabled = false; btn.textContent = "Kirim OTP"; }
         });
 
@@ -307,14 +314,21 @@
                 showForgotSuccess(data.message || "Kode OTP baru sudah dikirim.");
                 startForgotCountdown();
             } catch (err) {
+                // FIX: Kalau email ternyata sudah tidak terdaftar lagi, balik ke Step 1
                 showForgotError(err.message);
                 resendForgotOtpBtn.disabled = false; resendForgotOtpBtn.textContent = "Kirim OTP";
+                if ((err.message || "").toLowerCase().includes("tidak terdaftar") || (err.message || "").toLowerCase().includes("tidak ditemukan")) {
+                    forgotEmail = "";
+                    showStep(1);
+                }
             }
         });
 
         step2Form.addEventListener("submit", async (e) => {
             e.preventDefault();
             showForgotError("");
+            // FIX: Jangan verifikasi OTP kalau email belum valid
+            if (!forgotEmail) { showStep(1); showForgotError("Silakan masukkan email terdaftar dulu."); return; }
             const otp = forgotOtpInput.value.trim();
             if (!/^\d{6}$/.test(otp)) { showForgotError("Kode OTP harus 6 digit angka."); return; }
             const btn = document.getElementById("forgotStep2Btn");
@@ -331,6 +345,7 @@
         step3Form.addEventListener("submit", async (e) => {
             e.preventDefault();
             showForgotError("");
+            if (!forgotEmail) { showStep(1); showForgotError("Silakan masukkan email terdaftar dulu."); return; }
             const newPassword = forgotNewPasswordInput.value;
             const confirmPassword = forgotConfirmPasswordInput.value;
             const otp = forgotOtpInput.value.trim();
@@ -347,10 +362,16 @@
             finally { btn.disabled = false; btn.textContent = "Reset Password"; }
         });
 
-        document.getElementById("backToEmailBtn").addEventListener("click", () => { showStep(1); showForgotError(""); });
+        document.getElementById("backToEmailBtn").addEventListener("click", () => {
+            if (forgotCountdown) { clearInterval(forgotCountdown); forgotCountdown = null; }
+            resendForgotOtpBtn.disabled = false;
+            resendForgotOtpBtn.textContent = "Kirim OTP";
+            forgotEmail = "";
+            showStep(1); showForgotError("");
+        });
         forgotOtpInput.addEventListener("input", () => {
             forgotOtpInput.value = forgotOtpInput.value.replace(/[^0-9]/g, "").slice(0, 6);
         });
     </script>
 </body>
-</html>
+    </html>
