@@ -57,7 +57,7 @@ let deleteOtpCountdown = null;
 let deleteOtpSecondsLeft = 0;
 let isDeletingAccount = false;
 
-// ===== SPEAKER ENGLISH - VERSI MULUS FIX TOTAL =====
+// ===== SPEAKER - GAYA PENYIAR BERITA =====
 let currentSpeakingButton = null;
 let isTranslating = false;
 let speechQueue = [];
@@ -82,37 +82,23 @@ function cleanTextForSpeech(text) {
     out = out.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
     out = out.replace(/https?:\/\/\S+/g, " ");
     out = out.replace(/[*#_`~|]/g, " ");
-    // Jaga alinea, tapi jangan kasih jeda lama - ganti baris baru jadi titik
-    out = out.replace(/\n+/g, ". ");
+    out = out.replace(/\n+/g, " ");
+    out = out.replace(/\.{2,}/g, ".");
+    out = out.replace(/\s+,\s+/g, ", ");
+    out = out.replace(/\s+\.\s+/g, ". ");
     out = out.replace(/\s+/g, " ").trim();
     return out.slice(0, 8000);
 }
 
 function splitToSentences(text) {
     const cleaned = cleanTextForSpeech(text);
-    // Potong per kalimat, maks 140 karakter - pendek biar nggak kepotong Chrome
     const sentences = cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [cleaned];
     const chunks = [];
     let current = "";
     sentences.forEach(s => {
         s = s.trim();
         if (!s) return;
-        // Kalau kalimat masih kepanjangan, potong per koma
-        if (s.length > 140) {
-            const parts = s.split(/,|;/);
-            parts.forEach(p => {
-                p = p.trim();
-                if (!p) return;
-                if ((current + " " + p).length > 140) {
-                    if (current) chunks.push(current);
-                    current = p;
-                } else {
-                    current = current ? current + ", " + p : p;
-                }
-            });
-            return;
-        }
-        if ((current + " " + s).length > 140) {
+        if ((current + " " + s).length > 220) {
             if (current) chunks.push(current);
             current = s;
         } else {
@@ -125,16 +111,11 @@ function splitToSentences(text) {
 
 function startSpeechKeepAlive() {
     stopSpeechKeepAlive();
-    // FIX BUG CHROME: Chrome suka berhenti sendiri kalau teks panjang
-    // Kita paksa resume tiap 2 detik biar nggak putus-putus
     speechResumeTimer = setInterval(() => {
         if (isSpeakingQueue && "speechSynthesis" in window) {
-            try {
-                if (window.speechSynthesis.paused) window.speechSynthesis.resume();
-                else window.speechSynthesis.resume();
-            } catch(e) {}
+            try { window.speechSynthesis.resume(); } catch(e) {}
         }
-    }, 2000);
+    }, 2500);
 }
 
 function stopSpeechKeepAlive() {
@@ -159,7 +140,17 @@ function stopSpeaking() {
     currentSpeakingButton = null;
 }
 
-function playNextChunk(button) {
+function getNewsPause(lastChunk) {
+    if (!lastChunk) return 40;
+    const t = lastChunk.trim();
+    if (t.endsWith(".")) return 220;
+    if (t.endsWith("?") || t.endsWith("!")) return 220;
+    if (t.endsWith(",")) return 110;
+    if (t.endsWith(";") || t.endsWith(":")) return 140;
+    return 40;
+}
+
+function playNextChunk(button, lastChunk = "") {
     if (speechQueue.length === 0) {
         isSpeakingQueue = false;
         stopSpeechKeepAlive();
@@ -173,12 +164,11 @@ function playNextChunk(button) {
     const chunk = speechQueue.shift();
     const utterance = new SpeechSynthesisUtterance(chunk);
     utterance.lang = "en-US";
-    utterance.rate = 0.85; // PELAN, JELAS, NGGAK KECEPATAN
-    utterance.pitch = 1;
+    utterance.rate = 0.92;
+    utterance.pitch = 1.05;
     utterance.volume = 1;
     try {
         const voices = window.speechSynthesis.getVoices() || [];
-        // Cari suara Inggris yang paling natural
         const voice = voices.find(v => v.lang && v.lang.toLowerCase() === "en-us" && v.name.toLowerCase().includes("natural")) ||
                       voices.find(v => v.lang && v.lang.toLowerCase() === "en-us") ||
                       voices.find(v => v.lang && v.lang.toLowerCase().startsWith("en")) || null;
@@ -186,11 +176,11 @@ function playNextChunk(button) {
     } catch(e) {}
     currentUtterance = utterance;
     utterance.onend = () => {
-        // Jeda cuma 80ms, kayak orang ngomong ngambil napas, bukan 1-2 detik
-        setTimeout(() => { playNextChunk(button); }, 80);
+        const pause = getNewsPause(chunk);
+        setTimeout(() => { playNextChunk(button, chunk); }, pause);
     };
     utterance.onerror = () => {
-        setTimeout(() => { playNextChunk(button); }, 80);
+        setTimeout(() => { playNextChunk(button, chunk); }, 40);
     };
     window.speechSynthesis.speak(utterance);
 }
@@ -200,7 +190,6 @@ function speakTextEnglish(rawText, button) {
         alert("Browser HP kamu tidak mendukung suara. Coba pakai Chrome terbaru.");
         return;
     }
-    // Load voices dulu biar nggak delay
     try { window.speechSynthesis.getVoices(); } catch(e) {}
     stopSpeaking();
     speechQueue = splitToSentences(rawText);
