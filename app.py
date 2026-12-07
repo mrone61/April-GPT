@@ -145,6 +145,7 @@ def save_otp(email, otp_code, purpose):
         connection.close()
 
 def verify_otp_code(email, otp_input, purpose):
+    # FIX: balikin dict, bukan Row, biar aman setelah connection.close()
     connection = get_db_connection()
     try:
         row = connection.execute(
@@ -153,28 +154,29 @@ def verify_otp_code(email, otp_input, purpose):
         ).fetchone()
         if not row:
             return "not_found", None
+        row_dict = dict(row)
         try:
-            expires = datetime.strptime(row["expires_at"], "%Y-%m-%d %H:%M:%S")
+            expires = datetime.strptime(row_dict["expires_at"], "%Y-%m-%d %H:%M:%S")
         except Exception:
-            return "expired", row
+            return "expired", row_dict
         if datetime.now() > expires:
-            connection.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row["id"],))
+            connection.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row_dict["id"],))
             connection.commit()
-            return "expired", row
-        attempts = row["attempts"] if "attempts" in row.keys() else 0
+            return "expired", row_dict
+        attempts = row_dict.get("attempts", 0) or 0
         if attempts >= MAX_OTP_ATTEMPTS:
-            connection.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row["id"],))
+            connection.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row_dict["id"],))
             connection.commit()
-            return "locked", row
-        if not check_password_hash(row["otp_code"], otp_input):
-            connection.execute("UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ?", (row["id"],))
+            return "locked", row_dict
+        if not check_password_hash(row_dict["otp_code"], otp_input):
+            connection.execute("UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ?", (row_dict["id"],))
             connection.commit()
             if attempts + 1 >= MAX_OTP_ATTEMPTS:
-                connection.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row["id"],))
+                connection.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row_dict["id"],))
                 connection.commit()
-                return "locked", row
-            return "wrong", row
-        return "ok", row
+                return "locked", row_dict
+            return "wrong", row_dict
+        return "ok", row_dict
     finally:
         connection.close()
 
@@ -496,7 +498,6 @@ def inject_template_helpers():
 @app.before_request
 def csrf_protection_and_idle():
     session.permanent = True
-    # 1. IDLE 1 MENIT - hanya untuk user yang sudah login, dan BUKAN di halaman auth / OTP
     idle_exempt = ["/login", "/verify-login-otp", "/resend-login-otp", "/register", "/verify-otp", "/resend-otp", "/api/status", "/logout"]
     if session.get("user_id") and request.path not in idle_exempt and not request.path.startswith("/static"):
         now = time.time()
@@ -508,7 +509,6 @@ def csrf_protection_and_idle():
                 return jsonify({"success": False, "error": "Sesi berakhir karena tidak aktif 1 menit. Silakan login kembali.", "login_required": True}), 401
             return redirect(url_for("login"))
         session["last_activity"] = now
-    # 2. CSRF - JANGAN generate token baru saat POST, cek token lama saja
     if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
         if not session.get("_csrf_token"):
             generate_csrf_token()
@@ -539,13 +539,14 @@ def login_required(function):
     return wrapper
 
 def get_current_user():
+    # FIX: balikin dict, bukan Row
     user_id = session.get("user_id")
     if not user_id:
         return None
     connection = get_db_connection()
     try:
         user = connection.execute("SELECT id, username, email, created_at FROM users WHERE id = ?", (user_id,)).fetchone()
-        return user
+        return dict(user) if user else None
     finally:
         connection.close()
 
@@ -724,7 +725,8 @@ def login():
         if not error:
             connection = get_db_connection()
             try:
-                user = connection.execute("SELECT id, username, email, password FROM users WHERE username COLLATE BINARY = ?", (username,)).fetchone()
+                user_row = connection.execute("SELECT id, username, email, password FROM users WHERE username COLLATE BINARY = ?", (username,)).fetchone()
+                user = dict(user_row) if user_row else None
                 if not user or not check_password_hash(user["password"], password):
                     print(f"LOGIN GAGAL: username={username} IP={request.remote_addr}")
                     error = "Username atau password salah."
@@ -894,9 +896,11 @@ def prepare_history(history):
     return contents
 
 def get_conversation_record(conversation_id, user_id):
+    # FIX: balikin dict
     connection = get_db_connection()
     try:
-        return connection.execute("SELECT id, user_id, title, created_at, updated_at FROM conversations WHERE id = ? AND user_id = ?", (conversation_id, user_id)).fetchone()
+        row = connection.execute("SELECT id, user_id, title, created_at, updated_at FROM conversations WHERE id = ? AND user_id = ?", (conversation_id, user_id)).fetchone()
+        return dict(row) if row else None
     finally:
         connection.close()
 
@@ -1090,7 +1094,8 @@ def delete_account():
             return jsonify({"success": False, "error": "Kode OTP tidak valid."}), 400
         connection = get_db_connection()
         try:
-            user = connection.execute("SELECT id, username, email, password FROM users WHERE id = ?", (user_id,)).fetchone()
+            user_row = connection.execute("SELECT id, username, email, password FROM users WHERE id = ?", (user_id,)).fetchone()
+            user = dict(user_row) if user_row else None
             if not user:
                 return jsonify({"success": False, "error": "Akun tidak ditemukan."}), 404
             if not check_password_hash(user["password"], password):
@@ -1190,6 +1195,7 @@ def request_entity_too_large(error):
 @app.errorhandler(500)
 def internal_server_error(error):
     print("APRIL GPT INTERNAL SERVER ERROR:", error)
+    traceback.print_exc()
     if request.path.startswith("/api/"):
         return jsonify({"success": False, "error": "Terjadi kesalahan internal pada server."}), 500
     return ("Terjadi kesalahan internal pada server.", 500)
