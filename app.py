@@ -31,7 +31,7 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 _IS_HTTPS = os.getenv("FLASK_HTTPS", "").lower() == "true"
 app.config["SESSION_COOKIE_SECURE"] = _IS_HTTPS
-app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=12)
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(minutes=1)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
 
 @app.after_request
@@ -59,6 +59,7 @@ MAX_OTP_ATTEMPTS = 5
 MAX_LOGIN_ATTEMPTS = 10
 LOGIN_WINDOW_SECONDS = 15 * 60
 MAX_OTP_REQUESTS_PER_HOUR = 5
+MAX_LOGIN_OTP_REQUESTS_PER_HOUR = 60
 _login_attempts = defaultdict(deque)
 _otp_requests = defaultdict(deque)
 
@@ -76,8 +77,9 @@ def _check_login_rate_limit():
     ip = request.remote_addr or "unknown"
     return _is_rate_limited(_login_attempts, ip, MAX_LOGIN_ATTEMPTS, LOGIN_WINDOW_SECONDS)
 
-def _check_otp_request_rate_limit(email):
-    return _is_rate_limited(_otp_requests, email.lower(), MAX_OTP_REQUESTS_PER_HOUR, 3600)
+def _check_otp_request_rate_limit(email, is_login=False):
+    limit = MAX_LOGIN_OTP_REQUESTS_PER_HOUR if is_login else MAX_OTP_REQUESTS_PER_HOUR
+    return _is_rate_limited(_otp_requests, email.lower(), limit, 3600)
 
 def get_client_ip():
     forwarded = request.headers.get("X-Forwarded-For", "")
@@ -238,6 +240,71 @@ Powered by. MR ONE
         traceback.print_exc()
         return False, str(e)
 
+def send_register_success_email(to_email, username):
+    if not Config.SMTP_USER or not Config.SMTP_PASS:
+        print("SMTP NOT CONFIGURED: skip email register berhasil")
+        return False
+    try:
+        now_wib = datetime.now(ZoneInfo("Asia/Jakarta"))
+        register_time = now_wib.strftime("%d %B %Y, %H:%M WIB")
+        try:
+            login_ip = get_client_ip()
+        except Exception:
+            login_ip = "Tidak diketahui"
+        location, isp, tz = get_location_details(login_ip)
+        msg = MIMEMultipart("alternative")
+        msg["From"] = Config.SMTP_FROM
+        msg["To"] = to_email
+        msg["Subject"] = "Akun April GPT Berhasil Dibuat - Selamat Datang " + username
+        plain_body = f"""
+Halo {username},
+
+Selamat! Akun April GPT kamu berhasil dibuat.
+
+Email       : {to_email}
+Username    : {username}
+Waktu Daftar: {register_time}
+IP Address  : {login_ip}
+Lokasi      : {location}
+ISP         : {isp}
+Timezone    : {tz}
+
+Silakan login untuk mulai memakai April GPT. Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.
+
+- April GPT
+Powered by. MR ONE
+"""
+        html_body = f"""
+<html><body style="font-family: Arial, sans-serif; color: #111111;">
+<p>Halo <b>{username}</b>,</p>
+<p>Selamat! Akun April GPT kamu berhasil dibuat.</p>
+<table cellpadding="0" cellspacing="0" style="border-collapse: collapse; font-size: 14px;">
+<tr><td style="padding: 3px 0; width: 120px;">Email</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{to_email}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">Username</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{username}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">Waktu Daftar</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{register_time}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">IP Address</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{login_ip}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">Lokasi</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{location}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">ISP</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{isp}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">Timezone</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{tz}</td></tr>
+</table>
+<p>Silakan login untuk mulai memakai April GPT.<br>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.</p>
+<p>- April GPT<br>Powered by. MR ONE</p>
+</body></html>
+"""
+        msg.attach(MIMEText(plain_body, "plain"))
+        msg.attach(MIMEText(html_body, "html"))
+        server = smtplib.SMTP(Config.SMTP_HOST, Config.SMTP_PORT, timeout=20)
+        server.starttls()
+        server.login(Config.SMTP_USER, Config.SMTP_PASS)
+        server.send_message(msg)
+        server.quit()
+        print(f"REGISTER SUCCESS EMAIL SENT TO {to_email} - {location} - {register_time}")
+        return True
+    except Exception as e:
+        print("SEND REGISTER SUCCESS EMAIL ERROR:", e)
+        traceback.print_exc()
+        return False
+
 def send_login_success_email(to_email, username):
     if not Config.SMTP_USER or not Config.SMTP_PASS:
         print("SMTP NOT CONFIGURED: skip email login berhasil")
@@ -270,6 +337,8 @@ Timezone    : {tz}
 Jika lokasi di atas memang kamu (misal Manado, North Sulawesi), abaikan email ini.
 Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu.
 
+Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.
+
 - April GPT
 Powered by. MR ONE
 """
@@ -287,6 +356,7 @@ Powered by. MR ONE
 <tr><td style="padding: 3px 0; width: 120px;">Timezone</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{tz}</td></tr>
 </table>
 <p>Jika lokasi di atas memang kamu (misal Manado, North Sulawesi), abaikan email ini.<br>Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu.</p>
+<p>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.</p>
 <p>- April GPT<br>Powered by. MR ONE</p>
 </body></html>
 """
@@ -387,7 +457,7 @@ def initialize_database():
         print("HEADERS   : ENABLED")
         print("OTP LIMIT : 5x SALAH = HANGUS")
         print("USERNAME  : CASE-SENSITIVE LOGIN")
-        print("SESSION   : 12 JAM")
+        print("SESSION   : 1 MENIT AUTO LOGOUT - KEAMANAN PRAKTIS")
         print("Powered by. MR ONE")
         print("=" * 60)
     except Exception:
@@ -588,6 +658,10 @@ def verify_otp():
                     session.pop("pending_email", None)
                     session.pop("pending_password_hash", None)
                     print(f"USER REGISTERED VIA OTP: {username} / {email}")
+                    try:
+                        send_register_success_email(email, username)
+                    except Exception:
+                        pass
                     return redirect(url_for("login"))
                 except Exception as e:
                     connection.rollback()
@@ -640,7 +714,7 @@ def login():
                 elif not user["email"]:
                     error = "Akun lama belum ada email. Silakan daftar ulang dengan email."
                 else:
-                    if _check_otp_request_rate_limit(user["email"]):
+                    if _check_otp_request_rate_limit(user["email"], is_login=True):
                         error = "Terlalu banyak permintaan OTP. Coba lagi 1 jam lagi."
                     else:
                         otp = generate_otp()
@@ -713,7 +787,7 @@ def resend_login_otp():
     email = session.get("pending_login_email")
     if not email:
         return redirect(url_for("login"))
-    if _check_otp_request_rate_limit(email):
+    if _check_otp_request_rate_limit(email, is_login=True):
         return render_template("verify_login_otp.html", error="Terlalu banyak permintaan OTP. Coba lagi 1 jam lagi.", email=email)
     otp = generate_otp()
     save_otp(email, otp, "login")
@@ -1118,9 +1192,10 @@ if __name__ == "__main__":
     print("CSRF PROTECTION: ENABLED")
     print("SECURITY HEADERS: ENABLED")
     print("USERNAME       : CASE-SENSITIVE")
-    print("SESSION        : 12 JAM")
+    print("SESSION        : 1 MENIT AUTO LOGOUT - KEAMANAN PRAKTIS")
     print("DELETE ACCOUNT : ENABLED - Opsi B (HAPUS + Password + OTP + Projects)")
-    print("LOGIN EMAIL    : ENABLED - Jam WIB Saja + HTML Table Rata")
+    print("LOGIN EMAIL    : ENABLED - Jam WIB Saja + HTML Table Rata + Lokasi Real-Time")
+    print("REGISTER EMAIL : ENABLED - Akun Berhasil Dibuat")
     print("Powered by. MR ONE")
     print("DEBUG MODE     :", "ENABLED - JANGAN DI PRODUCTION" if _debug else "DISABLED - AMAN")
     print("=" * 60)
