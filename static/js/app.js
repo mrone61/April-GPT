@@ -14,8 +14,29 @@ const userAvatarElement = document.getElementById("userAvatar");
 const logoutButton = document.getElementById("logoutButton");
 const stopButton = document.getElementById("stopButton");
 const typingIndicatorEl = document.getElementById("typingIndicator");
+const settingsButton = document.getElementById("settingsButton");
+const settingsModal = document.getElementById("settingsModal");
+const settingsOverlay = document.getElementById("settingsOverlay");
+const closeSettingsButton = document.getElementById("closeSettingsButton");
+const changePasswordButton = document.getElementById("changePasswordButton");
+const openDeleteAccountButton = document.getElementById("openDeleteAccountButton");
+const deleteAccountModal = document.getElementById("deleteAccountModal");
+const deleteAccountOverlay = document.getElementById("deleteAccountOverlay");
+const closeDeleteAccountButton = document.getElementById("closeDeleteAccountButton");
+const cancelDeleteAccountButton = document.getElementById("cancelDeleteAccountButton");
+const deleteAccountForm = document.getElementById("deleteAccountForm");
+const deleteConfirmInput = document.getElementById("deleteConfirmInput");
+const deletePasswordInput = document.getElementById("deletePasswordInput");
+const deleteOtpInput = document.getElementById("deleteOtpInput");
+const requestDeleteOtpButton = document.getElementById("requestDeleteOtpButton");
+const deleteOtpHint = document.getElementById("deleteOtpHint");
+const deleteAccountError = document.getElementById("deleteAccountError");
+const confirmDeleteAccountButton = document.getElementById("confirmDeleteAccountButton");
+const settingsUsername = document.getElementById("settingsUsername");
+const settingsUserEmail = document.getElementById("settingsUserEmail");
+const settingsUserAvatar = document.getElementById("settingsUserAvatar");
 
-const API = { chat: "/api/chat", status: "/api/status", me: "/api/me", logout: "/logout", conversations: "/api/conversations" };
+const API = { chat: "/api/chat", status: "/api/status", me: "/api/me", logout: "/logout", conversations: "/api/conversations", requestDeleteOtp: "/api/account/request-delete-otp", deleteAccount: "/api/account/delete", changePassword: "/api/account/change-password" };
 const STORAGE_PREFIX = "april_gpt_current_conversation_user_";
 const MAX_MESSAGE_LENGTH = 8000;
 const MUTATING_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
@@ -33,6 +54,9 @@ let initializationStarted = false;
 let awayTimer = null;
 let awayStartTime = 0;
 let currentChatController = null;
+let deleteOtpCountdown = null;
+let deleteOtpSecondsLeft = 0;
+let isDeletingAccount = false;
 
 if (window.marked) { marked.setOptions({ gfm: true, breaks: true }); }
 
@@ -139,6 +163,9 @@ function updateUserInterface(user) {
     const username = user.username || "User";
     if (currentUsernameElement) currentUsernameElement.textContent = username;
     if (userAvatarElement) userAvatarElement.textContent = username.charAt(0).toUpperCase();
+    if (settingsUsername) settingsUsername.textContent = username;
+    if (settingsUserAvatar) settingsUserAvatar.textContent = username.charAt(0).toUpperCase();
+    if (settingsUserEmail && user.email) settingsUserEmail.textContent = user.email;
     document.querySelectorAll("[data-current-username]").forEach(element => { element.textContent = username; });
 }
 
@@ -488,6 +515,170 @@ function updateActiveHistoryItem() {
     });
 }
 
+function showDeleteAccountError(msg) {
+    if (!deleteAccountError) return;
+    if (!msg) { deleteAccountError.style.display = "none"; deleteAccountError.textContent = ""; return; }
+    deleteAccountError.textContent = msg;
+    deleteAccountError.style.display = "block";
+}
+
+function validateDeleteAccountForm() {
+    if (!confirmDeleteAccountButton) return;
+    const confirmOk = deleteConfirmInput && deleteConfirmInput.value.trim() === "HAPUS";
+    const passOk = deletePasswordInput && deletePasswordInput.value.length >= 1;
+    const otpOk = deleteOtpInput && /^\d{6}$/.test(deleteOtpInput.value.trim());
+    confirmDeleteAccountButton.disabled = !(confirmOk && passOk && otpOk) || isDeletingAccount;
+}
+
+function resetDeleteAccountForm() {
+    if (deleteAccountForm) deleteAccountForm.reset();
+    showDeleteAccountError("");
+    if (deleteOtpHint) deleteOtpHint.textContent = "Klik Kirim OTP, kode akan dikirim ke email terdaftar Anda.";
+    if (requestDeleteOtpButton) { requestDeleteOtpButton.disabled = false; requestDeleteOtpButton.textContent = "Kirim OTP"; }
+    if (deleteOtpCountdown) { clearInterval(deleteOtpCountdown); deleteOtpCountdown = null; }
+    isDeletingAccount = false;
+    validateDeleteAccountForm();
+}
+
+function openSettings() {
+    if (!settingsModal) return;
+    if (currentUser) updateUserInterface(currentUser);
+    settingsModal.style.display = "flex";
+    if (settingsOverlay) settingsOverlay.style.display = "block";
+    document.body.classList.add("settings-open");
+    closeSidebar();
+}
+
+function closeSettings() {
+    if (settingsModal) settingsModal.style.display = "none";
+    if (settingsOverlay) settingsOverlay.style.display = "none";
+    document.body.classList.remove("settings-open");
+}
+
+function openDeleteAccount() {
+    closeSettings();
+    resetDeleteAccountForm();
+    if (!deleteAccountModal) return;
+    deleteAccountModal.style.display = "flex";
+    if (deleteAccountOverlay) deleteAccountOverlay.style.display = "block";
+    document.body.classList.add("settings-open");
+    if (deleteConfirmInput) deleteConfirmInput.focus();
+}
+
+function closeDeleteAccount() {
+    if (deleteAccountModal) deleteAccountModal.style.display = "none";
+    if (deleteAccountOverlay) deleteAccountOverlay.style.display = "none";
+    document.body.classList.remove("settings-open");
+    resetDeleteAccountForm();
+}
+
+function startDeleteOtpCountdown() {
+    if (deleteOtpCountdown) clearInterval(deleteOtpCountdown);
+    deleteOtpSecondsLeft = 60;
+    if (requestDeleteOtpButton) { requestDeleteOtpButton.disabled = true; requestDeleteOtpButton.textContent = `Kirim ulang (${deleteOtpSecondsLeft}s)`; }
+    deleteOtpCountdown = setInterval(() => {
+        deleteOtpSecondsLeft -= 1;
+        if (deleteOtpSecondsLeft <= 0) {
+            clearInterval(deleteOtpCountdown);
+            deleteOtpCountdown = null;
+            if (requestDeleteOtpButton) { requestDeleteOtpButton.disabled = false; requestDeleteOtpButton.textContent = "Kirim Ulang OTP"; }
+            if (deleteOtpHint) deleteOtpHint.textContent = "Kode baru bisa diminta lagi.";
+            return;
+        }
+        if (requestDeleteOtpButton) requestDeleteOtpButton.textContent = `Kirim ulang (${deleteOtpSecondsLeft}s)`;
+    }, 1000);
+}
+
+async function requestDeleteOtp() {
+    if (!requestDeleteOtpButton || requestDeleteOtpButton.disabled) return;
+    showDeleteAccountError("");
+    requestDeleteOtpButton.disabled = true;
+    requestDeleteOtpButton.textContent = "Mengirim...";
+    try {
+        const data = await apiRequest(API.requestDeleteOtp, { method: "POST", body: JSON.stringify({}) });
+        if (deleteOtpHint) deleteOtpHint.textContent = data.message || "Kode OTP sudah dikirim ke email Anda. Cek inbox / spam.";
+        if (deleteOtpInput) deleteOtpInput.focus();
+        startDeleteOtpCountdown();
+    } catch (error) {
+        console.error("REQUEST DELETE OTP ERROR:", error);
+        showDeleteAccountError(error.message);
+        if (requestDeleteOtpButton) { requestDeleteOtpButton.disabled = false; requestDeleteOtpButton.textContent = "Kirim OTP"; }
+    }
+}
+
+async function handleDeleteAccount(event) {
+    if (event) event.preventDefault();
+    if (isDeletingAccount) return;
+    showDeleteAccountError("");
+    const confirmText = deleteConfirmInput ? deleteConfirmInput.value.trim() : "";
+    const password = deletePasswordInput ? deletePasswordInput.value : "";
+    const otp = deleteOtpInput ? deleteOtpInput.value.trim() : "";
+    if (confirmText !== "HAPUS") { showDeleteAccountError("Ketik HAPUS dengan huruf besar untuk konfirmasi."); return; }
+    if (!password) { showDeleteAccountError("Password wajib diisi."); return; }
+    if (!/^\d{6}$/.test(otp)) { showDeleteAccountError("Kode OTP harus 6 digit angka."); return; }
+    const finalConfirm = confirm("PERINGATAN TERAKHIR: Akun dan semua chat Anda akan dihapus PERMANEN dan tidak bisa dikembalikan. Lanjutkan?");
+    if (!finalConfirm) return;
+    isDeletingAccount = true;
+    validateDeleteAccountForm();
+    if (confirmDeleteAccountButton) confirmDeleteAccountButton.textContent = "Menghapus...";
+    try {
+        const data = await apiRequest(API.deleteAccount, { method: "POST", body: JSON.stringify({ confirm_text: confirmText, password: password, otp: otp }) });
+        alert(data.message || "Akun berhasil dihapus permanen.");
+        if (currentStorageKey) { try { localStorage.removeItem(currentStorageKey); } catch (error) { console.error("LOCAL STORAGE ERROR:", error); } }
+        currentConversationId = null; currentUser = null; currentStorageKey = null;
+        isLoggingOut = true;
+        window.location.replace("/login");
+    } catch (error) {
+        console.error("DELETE ACCOUNT ERROR:", error);
+        showDeleteAccountError(error.message);
+        isDeletingAccount = false;
+        if (confirmDeleteAccountButton) confirmDeleteAccountButton.textContent = "Hapus Akun Permanen";
+        validateDeleteAccountForm();
+    }
+}
+
+async function handleChangePassword() {
+    const currentPassword = prompt("Masukkan password lama Anda:");
+    if (currentPassword === null) return;
+    if (!currentPassword) { alert("Password lama wajib diisi."); return; }
+    const newPassword = prompt("Masukkan password baru (min 8 karakter, harus ada huruf + angka):");
+    if (newPassword === null) return;
+    if (!newPassword) { alert("Password baru wajib diisi."); return; }
+    const confirmPassword = prompt("Ulangi password baru:");
+    if (confirmPassword === null) return;
+    if (newPassword !== confirmPassword) { alert("Konfirmasi password baru tidak cocok."); return; }
+    try {
+        const data = await apiRequest(API.changePassword, { method: "POST", body: JSON.stringify({ current_password: currentPassword, new_password: newPassword, confirm_password: confirmPassword }) });
+        alert(data.message || "Password berhasil diubah.");
+        closeSettings();
+    } catch (error) {
+        console.error("CHANGE PASSWORD ERROR:", error);
+        alert("Gagal ubah password: " + error.message);
+    }
+}
+
+function initializeSettings() {
+    if (settingsButton) settingsButton.addEventListener("click", openSettings);
+    if (closeSettingsButton) closeSettingsButton.addEventListener("click", closeSettings);
+    if (settingsOverlay) settingsOverlay.addEventListener("click", closeSettings);
+    if (openDeleteAccountButton) openDeleteAccountButton.addEventListener("click", openDeleteAccount);
+    if (closeDeleteAccountButton) closeDeleteAccountButton.addEventListener("click", closeDeleteAccount);
+    if (cancelDeleteAccountButton) cancelDeleteAccountButton.addEventListener("click", closeDeleteAccount);
+    if (deleteAccountOverlay) deleteAccountOverlay.addEventListener("click", closeDeleteAccount);
+    if (requestDeleteOtpButton) requestDeleteOtpButton.addEventListener("click", requestDeleteOtp);
+    if (deleteAccountForm) deleteAccountForm.addEventListener("submit", handleDeleteAccount);
+    if (changePasswordButton) changePasswordButton.addEventListener("click", handleChangePassword);
+    if (deleteConfirmInput) deleteConfirmInput.addEventListener("input", validateDeleteAccountForm);
+    if (deletePasswordInput) deletePasswordInput.addEventListener("input", validateDeleteAccountForm);
+    if (deleteOtpInput) {
+        deleteOtpInput.addEventListener("input", () => {
+            deleteOtpInput.value = deleteOtpInput.value.replace(/[^0-9]/g, "").slice(0, 6);
+            validateDeleteAccountForm();
+        });
+    }
+    validateDeleteAccountForm();
+}
+
 async function sendMessage(customMessage = null) {
     if (isLoading || isLoggingOut) return;
     if (!messageInput && customMessage === null) return;
@@ -663,7 +854,7 @@ async function checkSystemStatus() {
     } catch (error) { updateConnectionStatus(false); console.error("SYSTEM STATUS ERROR:", error); }
 }
 
-document.addEventListener("keydown", event => { if (event.key === "Escape") closeSidebar(); });
+document.addEventListener("keydown", event => { if (event.key === "Escape") { closeSettings(); closeDeleteAccount(); closeSidebar(); } });
 window.addEventListener("resize", () => { if (window.innerWidth > 550) closeSidebar(); });
 document.querySelectorAll('a[href="#"]').forEach(link => { link.addEventListener("click", event => { event.preventDefault(); }); });
 
@@ -674,6 +865,7 @@ async function initializeAprilGPT() {
     initializeProfessorMode();
     initializeStopButton();
     initializeAwayLogout();
+    initializeSettings();
     if (window.innerWidth <= 550) closeSidebar();
     try { await loadCurrentUser(); }
     catch (error) { console.error("APRIL GPT: USER SESSION UNAVAILABLE.", error); window.location.replace("/login"); return; }
