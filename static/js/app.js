@@ -1,12 +1,3 @@
-/* =====================================================
-   APRIL GPT - ULTIMATE PROFESSOR
-   app.js - FINAL CLEAN
-   - Chip klik langsung KIRIM, bukan isi input
-   - Tanpa Active Role Bar / Mode: ... Batalkan Peran
-   - Dark Only, Tanpa Theme, Tanpa Hapus Percakapan sidebar
-   - CSRF + Auto Logout 1 Menit + Stop + Typing + Copy
-===================================================== */
-
 const messageInput = document.getElementById("messageInput");
 const sendButton = document.getElementById("sendButton");
 const messages = document.getElementById("messages");
@@ -24,14 +15,12 @@ const logoutButton = document.getElementById("logoutButton");
 const stopButton = document.getElementById("stopButton");
 const typingIndicatorEl = document.getElementById("typingIndicator");
 
-/* CONFIG */
 const API = { chat: "/api/chat", status: "/api/status", me: "/api/me", logout: "/logout", conversations: "/api/conversations" };
 const STORAGE_PREFIX = "april_gpt_current_conversation_user_";
 const MAX_MESSAGE_LENGTH = 8000;
 const MUTATING_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
 const AWAY_LOGOUT_MS = 60 * 1000;
 
-/* STATE */
 let currentConversationId = null;
 let currentUser = null;
 let currentStorageKey = null;
@@ -47,7 +36,38 @@ let currentChatController = null;
 
 if (window.marked) { marked.setOptions({ gfm: true, breaks: true }); }
 
-/* CSRF */
+function cleanLatex(text) {
+    if (!text) return text;
+    let out = String(text);
+    out = out.replace(/\$\s*\\rightarrow\s*\$/g, " -> ");
+    out = out.replace(/\$\s*\\leftarrow\s*\$/g, " <- ");
+    out = out.replace(/\$\s*\\Rightarrow\s*\$/g, " => ");
+    out = out.replace(/\$\s*\\Leftarrow\s*\$/g, " <= ");
+    out = out.replace(/\$\s*\\leftrightarrow\s*\$/g, " <-> ");
+    out = out.replace(/\\rightarrow/g, " -> ");
+    out = out.replace(/\\leftarrow/g, " <- ");
+    out = out.replace(/\\Rightarrow/g, " => ");
+    out = out.replace(/\\Leftarrow/g, " <= ");
+    out = out.replace(/\\leftrightarrow/g, " <-> ");
+    out = out.replace(/\$\s*\\alpha\s*\$/g, "alpha");
+    out = out.replace(/\$\s*\\beta\s*\$/g, "beta");
+    out = out.replace(/\$\s*\\gamma\s*\$/g, "gamma");
+    out = out.replace(/\$\s*\\delta\s*\$/g, "delta");
+    out = out.replace(/\$\s*\\times\s*\$/g, " x ");
+    out = out.replace(/\$\s*\\div\s*\$/g, " / ");
+    out = out.replace(/\$\s*\\pm\s*\$/g, " +/- ");
+    out = out.replace(/\\times/g, " x ");
+    out = out.replace(/\\div/g, " / ");
+    out = out.replace(/\\pm/g, " +/- ");
+    out = out.replace(/\\alpha/g, "alpha");
+    out = out.replace(/\\beta/g, "beta");
+    out = out.replace(/\\gamma/g, "gamma");
+    out = out.replace(/\\delta/g, "delta");
+    out = out.replace(/\$\$([\s\S]*?)\$\$/g, "$1");
+    out = out.replace(/\$([^$\n]+)\$/g, "$1");
+    return out;
+}
+
 function getCSRFToken() {
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
     if (csrfMeta) {
@@ -58,13 +78,13 @@ function getCSRFToken() {
     if (csrfInput && csrfInput.value) return csrfInput.value.trim();
     return "";
 }
+
 function updateCSRFToken(token) {
     if (!token || typeof token !== "string") return;
     const csrfMeta = document.querySelector('meta[name="csrf-token"]');
     if (csrfMeta) csrfMeta.setAttribute("content", token);
 }
 
-/* API */
 async function readResponseData(response) {
     const contentType = response.headers.get("content-type") || "";
     if (contentType.includes("application/json")) {
@@ -74,6 +94,7 @@ async function readResponseData(response) {
     if (!text) return {};
     return { message: text.slice(0, 500) };
 }
+
 async function apiRequest(url, options = {}) {
     const method = (options.method || "GET").toUpperCase();
     const headers = new Headers(options.headers || {});
@@ -103,7 +124,6 @@ async function apiRequest(url, options = {}) {
     return data;
 }
 
-/* AUTH */
 async function loadCurrentUser() {
     const data = await apiRequest(API.me, { method: "GET" });
     if (!data.user || data.user.id === undefined || data.user.id === null) throw new Error("Informasi akun tidak ditemukan.");
@@ -113,6 +133,7 @@ async function loadCurrentUser() {
     console.log("APRIL GPT: User authenticated.", currentUser.username);
     return currentUser;
 }
+
 function updateUserInterface(user) {
     if (!user) return;
     const username = user.username || "User";
@@ -121,7 +142,6 @@ function updateUserInterface(user) {
     document.querySelectorAll("[data-current-username]").forEach(element => { element.textContent = username; });
 }
 
-/* LOGOUT */
 async function logoutUser() {
     if (isLoggingOut) return;
     const confirmationMessage = isLoading ? "April GPT masih memproses pesan. Tetap logout?" : "Apakah kamu yakin ingin logout dari April GPT?";
@@ -149,10 +169,11 @@ async function logoutUser() {
         if (logoutButton) logoutButton.disabled = false;
     }
 }
+
 if (logoutButton) logoutButton.addEventListener("click", logoutUser);
 
-/* AUTO LOGOUT PINDAH TAB 1 MENIT */
 function clearAwayTimer() { if (awayTimer) { clearTimeout(awayTimer); awayTimer = null; } }
+
 function startAwayTimer() {
     if (isLoggingOut) return;
     if (awayTimer) return;
@@ -160,12 +181,14 @@ function startAwayTimer() {
     console.log("APRIL GPT: User meninggalkan tab, timer 1 menit jalan...");
     awayTimer = setTimeout(() => { autoLogoutAway(); }, AWAY_LOGOUT_MS);
 }
+
 function stopAwayTimer() {
     if (!awayTimer) return;
     const awayDuration = Math.round((Date.now() - awayStartTime) / 1000);
     console.log(`APRIL GPT: User kembali setelah ${awayDuration} detik, batal auto logout.`);
     clearAwayTimer();
 }
+
 async function autoLogoutAway() {
     if (isLoggingOut) return;
     if (!document.hidden && document.hasFocus()) { clearAwayTimer(); return; }
@@ -184,6 +207,7 @@ async function autoLogoutAway() {
     currentConversationId = null; currentUser = null; currentStorageKey = null;
     window.location.replace("/login");
 }
+
 function initializeAwayLogout() {
     document.addEventListener("visibilitychange", () => { if (document.hidden) { startAwayTimer(); } else { stopAwayTimer(); } });
     window.addEventListener("blur", () => { startAwayTimer(); });
@@ -192,10 +216,6 @@ function initializeAwayLogout() {
     console.log("APRIL GPT: Auto logout pindah tab 1 menit aktif.");
 }
 
-/* =====================================================
-   PROFESSOR MODE - KLIK CHIP LANGSUNG KIRIM
-   Tidak lagi isi input, tidak lagi tampilkan Mode: ... Bar
-===================================================== */
 function initializeProfessorMode() {
     document.querySelectorAll(".professor-chip").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -208,9 +228,9 @@ function initializeProfessorMode() {
     });
 }
 
-/* STOP */
 function showStopButton() { if (stopButton) stopButton.style.display = "inline-flex"; }
 function hideStopButton() { if (stopButton) stopButton.style.display = "none"; }
+
 function initializeStopButton() {
     if (!stopButton) return;
     stopButton.addEventListener("click", () => {
@@ -218,7 +238,6 @@ function initializeStopButton() {
     });
 }
 
-/* STORAGE */
 function saveCurrentConversationId(id) {
     currentConversationId = id || null;
     if (!currentStorageKey) return;
@@ -227,22 +246,22 @@ function saveCurrentConversationId(id) {
         else { localStorage.removeItem(currentStorageKey); }
     } catch (error) { console.error("GAGAL MENYIMPAN CONVERSATION ID:", error); }
 }
+
 function getStoredConversationId() {
     if (!currentStorageKey) return null;
     try { return localStorage.getItem(currentStorageKey); }
     catch (error) { console.error("GAGAL MEMBACA CONVERSATION ID:", error); return null; }
 }
 
-/* MARKDOWN */
 function renderMarkdown(content) {
     if (!window.marked || !window.DOMPurify) return null;
     try {
-        const rawHTML = marked.parse(String(content));
+        const cleaned = cleanLatex(String(content));
+        const rawHTML = marked.parse(cleaned);
         return DOMPurify.sanitize(rawHTML, { USE_PROFILES: { html: true } });
     } catch (error) { console.error("MARKDOWN RENDERING ERROR:", error); return null; }
 }
 
-/* COPY */
 async function copyText(text) {
     try {
         if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(String(text)); return true; }
@@ -257,6 +276,7 @@ async function copyText(text) {
     temporaryInput.remove();
     return success;
 }
+
 function addCodeButtons(container) {
     if (!container) return;
     const codeBlocks = container.querySelectorAll("pre");
@@ -280,13 +300,14 @@ function addCodeButtons(container) {
     });
 }
 
-/* SCROLL + TIME */
 function scrollToBottom() {
     const chatContainer = document.getElementById("chatContainer");
     if (!chatContainer) return;
     chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: "smooth" });
 }
+
 function getCurrentTime() { return new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }); }
+
 function formatMessageTime(dateValue) {
     if (!dateValue) return getCurrentTime();
     const date = new Date(dateValue);
@@ -294,7 +315,6 @@ function formatMessageTime(dateValue) {
     return date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
 }
 
-/* CREATE MESSAGE */
 function addMessage(role, content, createdAt = null) {
     if (!messages) return null;
     const message = document.createElement("div");
@@ -318,7 +338,7 @@ function addMessage(role, content, createdAt = null) {
     if (role === "ai") {
         const formattedContent = renderMarkdown(content);
         if (formattedContent !== null) { text.innerHTML = formattedContent; addCodeButtons(text); }
-        else { text.textContent = content; }
+        else { text.textContent = cleanLatex(content); }
     } else { text.textContent = content; }
     messageContent.appendChild(messageHeader);
     messageContent.appendChild(text);
@@ -329,7 +349,7 @@ function addMessage(role, content, createdAt = null) {
         copyButton.type = "button";
         copyButton.innerHTML = `<i class="fa-regular fa-copy"></i> Copy response`;
         copyButton.addEventListener("click", async () => {
-            const success = await copyText(content);
+            const success = await copyText(cleanLatex(content));
             copyButton.innerHTML = success ? '<i class="fa-solid fa-check"></i> Copied' : "Copy failed";
             setTimeout(() => { copyButton.innerHTML = `<i class="fa-regular fa-copy"></i> Copy response`; }, 1500);
         });
@@ -343,7 +363,6 @@ function addMessage(role, content, createdAt = null) {
     return message;
 }
 
-/* TYPING */
 function showTyping() {
     if (typingIndicatorEl) { typingIndicatorEl.style.display = "flex"; scrollToBottom(); return; }
     if (document.getElementById("typingIndicator") || !messages) return;
@@ -362,13 +381,13 @@ function showTyping() {
     typing.appendChild(avatar); typing.appendChild(content);
     messages.appendChild(typing); scrollToBottom();
 }
+
 function removeTyping() {
     if (typingIndicatorEl) typingIndicatorEl.style.display = "none";
     const typing = document.getElementById("typingIndicator");
     if (typing && typing !== typingIndicatorEl) typing.remove();
 }
 
-/* LOADING */
 function setLoading(state) {
     isLoading = Boolean(state);
     if (sendButton) {
@@ -380,11 +399,9 @@ function setLoading(state) {
     if (isLoading) showStopButton(); else hideStopButton();
 }
 
-/* WELCOME */
 function showWelcomeScreen() { if (welcomeScreen) welcomeScreen.style.display = "flex"; }
 function hideWelcomeScreen() { if (welcomeScreen) welcomeScreen.style.display = "none"; }
 
-/* HISTORY DATE */
 function formatHistoryDate(dateValue) {
     if (!dateValue) return "";
     const date = new Date(dateValue);
@@ -394,6 +411,7 @@ function formatHistoryDate(dateValue) {
     if (isToday) return date.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" });
     return date.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: date.getFullYear() === now.getFullYear() ? undefined : "numeric" });
 }
+
 function renderEmptyHistory(message = "Belum ada percakapan.") {
     if (!historyList) return;
     historyList.innerHTML = "";
@@ -404,6 +422,7 @@ function renderEmptyHistory(message = "Belum ada percakapan.") {
     empty.appendChild(icon); empty.appendChild(paragraph);
     historyList.appendChild(empty);
 }
+
 function renderConversationHistory(conversations) {
     if (!historyList) return;
     historyList.innerHTML = "";
@@ -432,6 +451,7 @@ function renderConversationHistory(conversations) {
         historyList.appendChild(item);
     });
 }
+
 async function refreshConversationList() {
     if (!historyList || !currentUser) return [];
     if (isHistoryLoading) { historyRefreshRequested = true; return historyRefreshPromise || []; }
@@ -457,6 +477,7 @@ async function refreshConversationList() {
     })();
     return historyRefreshPromise;
 }
+
 function updateActiveHistoryItem() {
     if (!historyList) return;
     const items = historyList.querySelectorAll(".history-item");
@@ -467,7 +488,6 @@ function updateActiveHistoryItem() {
     });
 }
 
-/* SEND MESSAGE */
 async function sendMessage(customMessage = null) {
     if (isLoading || isLoggingOut) return;
     if (!messageInput && customMessage === null) return;
@@ -507,7 +527,9 @@ async function sendMessage(customMessage = null) {
         if (messageInput && !isLoggingOut) messageInput.focus();
     }
 }
+
 if (sendButton) sendButton.addEventListener("click", () => { sendMessage(); });
+
 if (messageInput) {
     messageInput.addEventListener("keydown", event => {
         if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); }
@@ -518,7 +540,6 @@ if (messageInput) {
     });
 }
 
-/* SUGGESTION CARDS - JUGA LANGSUNG KIRIM */
 document.querySelectorAll(".suggestion-card").forEach(button => {
     button.addEventListener("click", () => {
         const prompt = button.dataset.prompt;
@@ -526,21 +547,21 @@ document.querySelectorAll(".suggestion-card").forEach(button => {
     });
 });
 
-/* RESET + NEW CHAT */
 function resetChatInterface() {
     if (messages) messages.innerHTML = "";
     removeTyping(); showWelcomeScreen();
     if (messageInput) { messageInput.value = ""; messageInput.style.height = "30px"; messageInput.focus(); }
 }
+
 function createNewChat() {
     if (isLoading || isLoggingOut) return;
     saveCurrentConversationId(null);
     resetChatInterface(); updateActiveHistoryItem(); closeSidebar();
     console.log("APRIL GPT: New conversation created.");
 }
+
 if (newChatButton) newChatButton.addEventListener("click", createNewChat);
 
-/* DELETE VIA RIWAYAT */
 async function deleteConversationById(conversationId) {
     if (isLoading || isLoggingOut) return;
     if (conversationId === undefined || conversationId === null) return;
@@ -559,7 +580,6 @@ async function deleteConversationById(conversationId) {
     }
 }
 
-/* LOAD / RESTORE */
 function renderConversationMessages(conversationMessages) {
     if (!messages) return;
     messages.innerHTML = "";
@@ -574,6 +594,7 @@ function renderConversationMessages(conversationMessages) {
         addMessage(role, item.content, item.created_at || null);
     });
 }
+
 async function loadConversation(conversationId) {
     if (isLoading || isLoggingOut) return;
     if (conversationId === undefined || conversationId === null) return;
@@ -590,6 +611,7 @@ async function loadConversation(conversationId) {
         await refreshConversationList();
     }
 }
+
 async function restoreConversation() {
     const storedId = getStoredConversationId();
     if (!storedId) { currentConversationId = null; showWelcomeScreen(); return; }
@@ -605,23 +627,23 @@ async function restoreConversation() {
     }
 }
 
-/* SIDEBAR MOBILE */
 function openSidebar() {
     if (!sidebar) return;
     sidebar.classList.add("active"); sidebar.classList.add("show");
     if (mobileOverlay) { mobileOverlay.classList.add("active"); mobileOverlay.classList.add("show"); }
     document.body.classList.add("sidebar-open");
 }
+
 function closeSidebar() {
     if (sidebar) { sidebar.classList.remove("active"); sidebar.classList.remove("show"); }
     if (mobileOverlay) { mobileOverlay.classList.remove("active"); mobileOverlay.classList.remove("show"); }
     document.body.classList.remove("sidebar-open");
 }
+
 if (openSidebarButton) openSidebarButton.addEventListener("click", openSidebar);
 if (closeSidebarButton) closeSidebarButton.addEventListener("click", closeSidebar);
 if (mobileOverlay) mobileOverlay.addEventListener("click", closeSidebar);
 
-/* STATUS */
 function updateConnectionStatus(connected) {
     if (!connectionStatus) return;
     const statusText = connectionStatus.querySelector("span:last-child");
@@ -629,6 +651,7 @@ function updateConnectionStatus(connected) {
     if (statusText) statusText.textContent = connected ? "Connected" : "Disconnected";
     if (statusDot) statusDot.style.background = connected ? "#27e69a" : "#ff5c5c";
 }
+
 async function checkSystemStatus() {
     try {
         const response = await fetch(API.status, { method: "GET", credentials: "same-origin" });
@@ -639,11 +662,11 @@ async function checkSystemStatus() {
         console.log("APRIL GPT SYSTEM STATUS:", data);
     } catch (error) { updateConnectionStatus(false); console.error("SYSTEM STATUS ERROR:", error); }
 }
+
 document.addEventListener("keydown", event => { if (event.key === "Escape") closeSidebar(); });
 window.addEventListener("resize", () => { if (window.innerWidth > 550) closeSidebar(); });
 document.querySelectorAll('a[href="#"]').forEach(link => { link.addEventListener("click", event => { event.preventDefault(); }); });
 
-/* INIT */
 async function initializeAprilGPT() {
     if (initializationStarted) return;
     initializationStarted = true;
@@ -661,6 +684,7 @@ async function initializeAprilGPT() {
     if (messageInput) messageInput.focus();
     console.log("%c APRIL GPT INITIALIZED - PROFESSOR MODE ACTIVE ", "background:#27e69a;color:#080b0f;padding:10px;font-weight:bold;");
 }
+
 if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initializeAprilGPT, { once: true });
 } else {
