@@ -57,12 +57,13 @@ let deleteOtpCountdown = null;
 let deleteOtpSecondsLeft = 0;
 let isDeletingAccount = false;
 
-// ===== SPEAKER ENGLISH - ICON MODERN INTERNASIONAL =====
+// ===== SPEAKER ENGLISH - VERSI MULUS FIX TOTAL =====
 let currentSpeakingButton = null;
 let isTranslating = false;
 let speechQueue = [];
 let isSpeakingQueue = false;
 let currentUtterance = null;
+let speechResumeTimer = null;
 const SPEAKER_ICON = '<i class="fa-solid fa-volume-high"></i>';
 const STOP_ICON = '<i class="fa-solid fa-stop"></i>';
 const LOADING_ICON = '<i class="fa-solid fa-spinner fa-spin"></i>';
@@ -81,19 +82,37 @@ function cleanTextForSpeech(text) {
     out = out.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
     out = out.replace(/https?:\/\/\S+/g, " ");
     out = out.replace(/[*#_`~|]/g, " ");
+    // Jaga alinea, tapi jangan kasih jeda lama - ganti baris baru jadi titik
+    out = out.replace(/\n+/g, ". ");
     out = out.replace(/\s+/g, " ").trim();
     return out.slice(0, 8000);
 }
 
 function splitToSentences(text) {
     const cleaned = cleanTextForSpeech(text);
+    // Potong per kalimat, maks 140 karakter - pendek biar nggak kepotong Chrome
     const sentences = cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [cleaned];
     const chunks = [];
     let current = "";
     sentences.forEach(s => {
         s = s.trim();
         if (!s) return;
-        if ((current + " " + s).length > 180) {
+        // Kalau kalimat masih kepanjangan, potong per koma
+        if (s.length > 140) {
+            const parts = s.split(/,|;/);
+            parts.forEach(p => {
+                p = p.trim();
+                if (!p) return;
+                if ((current + " " + p).length > 140) {
+                    if (current) chunks.push(current);
+                    current = p;
+                } else {
+                    current = current ? current + ", " + p : p;
+                }
+            });
+            return;
+        }
+        if ((current + " " + s).length > 140) {
             if (current) chunks.push(current);
             current = s;
         } else {
@@ -104,9 +123,28 @@ function splitToSentences(text) {
     return chunks;
 }
 
+function startSpeechKeepAlive() {
+    stopSpeechKeepAlive();
+    // FIX BUG CHROME: Chrome suka berhenti sendiri kalau teks panjang
+    // Kita paksa resume tiap 2 detik biar nggak putus-putus
+    speechResumeTimer = setInterval(() => {
+        if (isSpeakingQueue && "speechSynthesis" in window) {
+            try {
+                if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+                else window.speechSynthesis.resume();
+            } catch(e) {}
+        }
+    }, 2000);
+}
+
+function stopSpeechKeepAlive() {
+    if (speechResumeTimer) { clearInterval(speechResumeTimer); speechResumeTimer = null; }
+}
+
 function stopSpeaking() {
     speechQueue = [];
     isSpeakingQueue = false;
+    stopSpeechKeepAlive();
     if (currentUtterance) {
         try { window.speechSynthesis.cancel(); } catch(e) {}
         currentUtterance = null;
@@ -124,6 +162,7 @@ function stopSpeaking() {
 function playNextChunk(button) {
     if (speechQueue.length === 0) {
         isSpeakingQueue = false;
+        stopSpeechKeepAlive();
         if (button) {
             button.classList.remove("is-speaking");
             if (button.dataset.originalHtml) button.innerHTML = button.dataset.originalHtml;
@@ -134,17 +173,25 @@ function playNextChunk(button) {
     const chunk = speechQueue.shift();
     const utterance = new SpeechSynthesisUtterance(chunk);
     utterance.lang = "en-US";
-    utterance.rate = 0.95;
+    utterance.rate = 0.85; // PELAN, JELAS, NGGAK KECEPATAN
     utterance.pitch = 1;
     utterance.volume = 1;
     try {
         const voices = window.speechSynthesis.getVoices() || [];
-        const voice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith("en")) || null;
+        // Cari suara Inggris yang paling natural
+        const voice = voices.find(v => v.lang && v.lang.toLowerCase() === "en-us" && v.name.toLowerCase().includes("natural")) ||
+                      voices.find(v => v.lang && v.lang.toLowerCase() === "en-us") ||
+                      voices.find(v => v.lang && v.lang.toLowerCase().startsWith("en")) || null;
         if (voice) utterance.voice = voice;
     } catch(e) {}
     currentUtterance = utterance;
-    utterance.onend = () => { playNextChunk(button); };
-    utterance.onerror = () => { playNextChunk(button); };
+    utterance.onend = () => {
+        // Jeda cuma 80ms, kayak orang ngomong ngambil napas, bukan 1-2 detik
+        setTimeout(() => { playNextChunk(button); }, 80);
+    };
+    utterance.onerror = () => {
+        setTimeout(() => { playNextChunk(button); }, 80);
+    };
     window.speechSynthesis.speak(utterance);
 }
 
@@ -153,6 +200,8 @@ function speakTextEnglish(rawText, button) {
         alert("Browser HP kamu tidak mendukung suara. Coba pakai Chrome terbaru.");
         return;
     }
+    // Load voices dulu biar nggak delay
+    try { window.speechSynthesis.getVoices(); } catch(e) {}
     stopSpeaking();
     speechQueue = splitToSentences(rawText);
     if (speechQueue.length === 0) return;
@@ -162,6 +211,7 @@ function speakTextEnglish(rawText, button) {
         currentSpeakingButton = button;
     }
     isSpeakingQueue = true;
+    startSpeechKeepAlive();
     playNextChunk(button);
 }
 
@@ -341,14 +391,11 @@ function startAwayTimer() {
     if (awayTimer) return;
     if (isAccountModalOpen()) return;
     awayStartTime = Date.now();
-    console.log("APRIL GPT: User meninggalkan tab, timer 1 menit jalan...");
     awayTimer = setTimeout(() => { autoLogoutAway(); }, AWAY_LOGOUT_MS);
 }
 
 function stopAwayTimer() {
     if (!awayTimer) return;
-    const awayDuration = Math.round((Date.now() - awayStartTime) / 1000);
-    console.log(`APRIL GPT: User kembali setelah ${awayDuration} detik, batal auto logout.`);
     clearAwayTimer();
 }
 
@@ -357,7 +404,6 @@ async function autoLogoutAway() {
     if (isAccountModalOpen()) { clearAwayTimer(); return; }
     if (!document.hidden && document.hasFocus()) { clearAwayTimer(); return; }
     isLoggingOut = true; clearAwayTimer();
-    console.log("APRIL GPT: User pergi > 1 menit, auto logout...");
     const csrfToken = getCSRFToken();
     try {
         if (csrfToken) {
@@ -377,7 +423,6 @@ function initializeAwayLogout() {
     window.addEventListener("blur", () => { startAwayTimer(); });
     window.addEventListener("focus", () => { stopAwayTimer(); });
     window.addEventListener("pageshow", () => { stopAwayTimer(); });
-    console.log("APRIL GPT: Auto logout pindah tab 1 menit aktif.");
 }
 
 function initializeProfessorMode() {
