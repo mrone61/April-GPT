@@ -200,7 +200,6 @@ if (logoutButton) logoutButton.addEventListener("click", logoutUser);
 
 function clearAwayTimer() { if (awayTimer) { clearTimeout(awayTimer); awayTimer = null; } }
 
-// FIX UTAMA: cek apakah modal pengaturan / hapus akun lagi kebuka
 function isAccountModalOpen() {
     const deleteOpen = deleteAccountModal && deleteAccountModal.style.display !== "none" && deleteAccountModal.style.display !== "";
     const settingsOpen = settingsModal && settingsModal.style.display !== "none" && settingsModal.style.display !== "";
@@ -210,8 +209,6 @@ function isAccountModalOpen() {
 function startAwayTimer() {
     if (isLoggingOut) return;
     if (awayTimer) return;
-    // FIX: jangan auto logout kalau lagi urus hapus akun / pengaturan
-    // karena user pasti pindah tab buka email buat copy OTP
     if (isAccountModalOpen()) return;
     awayStartTime = Date.now();
     console.log("APRIL GPT: User meninggalkan tab, timer 1 menit jalan...");
@@ -227,7 +224,6 @@ function stopAwayTimer() {
 
 async function autoLogoutAway() {
     if (isLoggingOut) return;
-    // FIX: batalin auto logout kalau ternyata modal hapus akun kebuka pas timer habis
     if (isAccountModalOpen()) { clearAwayTimer(); return; }
     if (!document.hidden && document.hasFocus()) { clearAwayTimer(); return; }
     isLoggingOut = true; clearAwayTimer();
