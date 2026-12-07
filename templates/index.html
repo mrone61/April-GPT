@@ -17,69 +17,50 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <style>
-        /* ===== APRIL GPT - BAHASA & SUARA (BARU) ===== */
-        /* Tombol ganti bahasa di topbar */
-        .lang-switch {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            background: #2a2a2a;
-            border: 1px solid #3a3a3a;
-            border-radius: 999px;
-            padding: 3px;
-        }
-        .lang-switch button {
-            border: 0;
-            background: transparent;
-            color: #a1a1aa;
-            font-family: inherit;
-            font-size: 12px;
-            font-weight: 700;
-            padding: 6px 12px;
-            border-radius: 999px;
-            cursor: pointer;
-            transition: all .2s;
-        }
-        .lang-switch button.active {
-            background: #fff;
-            color: #171717;
-        }
-        .lang-switch button:hover { color: #fff; }
-        .lang-switch button.active:hover { color: #171717; }
-
+        /* ===== APRIL GPT - SPEAKER EMOJI ONLY ===== */
         /* Bar tombol di bawah jawaban AI - nempel di dalam bubble AI */
         .ai-actions {
             display: flex;
             flex-wrap: wrap;
-            gap: 6px;
+            gap: 8px;
             margin-top: 14px;
             padding-top: 12px;
             border-top: 1px solid #e5e5e5;
         }
-        .ai-actions button {
+        /* Tombol emoji saja, tanpa teks - profesional */
+        .ai-actions button,
+        .ai-emoji-btn {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            justify-content: center;
+            width: 38px;
+            height: 38px;
             border: 1px solid #e5e5e5;
-            background: #f8f8f8;
+            background: #fff;
             color: #333;
-            font-family: inherit;
-            font-size: 12px;
-            font-weight: 600;
-            padding: 6px 10px;
+            font-size: 18px;
+            line-height: 1;
+            padding: 0;
             border-radius: 999px;
             cursor: pointer;
             transition: all .2s;
         }
-        .ai-actions button:hover { background: #eee; border-color: #d4d4d4; }
-        .ai-actions button.is-speaking {
+        .ai-actions button:hover,
+        .ai-emoji-btn:hover {
+            background: #f0f0f0;
+            border-color: #d4d4d4;
+            transform: scale(1.05);
+        }
+        .ai-actions button.is-speaking,
+        .ai-emoji-btn.is-speaking {
             background: #171717;
-            color: #fff;
             border-color: #171717;
         }
-        .ai-actions button:disabled { opacity: .6; cursor: wait; }
-        @media (max-width: 600px) {
-            .lang-switch button { padding: 6px 9px; font-size: 11px; }
+        .ai-actions button:disabled,
+        .ai-emoji-btn:disabled {
+            opacity: .6;
+            cursor: wait;
+            transform: none;
         }
     </style>
 </head>
@@ -128,11 +109,6 @@
                 <div class="page-title"><h3>Chat</h3><span>April GPT</span></div>
             </div>
             <div class="topbar-right">
-                <!-- BARU: Pilihan Bahasa Global - ID / EN -->
-                <div class="lang-switch" id="langSwitch" role="group" aria-label="Pilih bahasa">
-                    <button type="button" data-lang="id" class="active" title="Bahasa Indonesia">🇮🇩 ID</button>
-                    <button type="button" data-lang="en" title="English">🇺🇸 EN</button>
-                </div>
                 <button class="stop-button" id="stopButton" type="button" title="Hentikan jawaban" aria-label="Hentikan jawaban" style="display: none;"><i class="fa-solid fa-stop"></i> Hentikan</button>
                 <div class="connection-status"><span class="status-dot"></span><span>Checking...</span></div>
             </div>
