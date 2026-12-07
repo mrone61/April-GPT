@@ -34,13 +34,12 @@ const confirmDeleteAccountButton = document.getElementById("confirmDeleteAccount
 const settingsUsername = document.getElementById("settingsUsername");
 const settingsUserEmail = document.getElementById("settingsUserEmail");
 const settingsUserAvatar = document.getElementById("settingsUserAvatar");
-const langSwitch = document.getElementById("langSwitch");
 
 const API = { chat: "/api/chat", status: "/api/status", me: "/api/me", logout: "/logout", conversations: "/api/conversations", requestDeleteOtp: "/api/account/request-delete-otp", deleteAccount: "/api/account/delete", translate: "/api/translate" };
 const STORAGE_PREFIX = "april_gpt_current_conversation_user_";
 const MAX_MESSAGE_LENGTH = 8000;
 const MUTATING_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
-const AWAY_LOGOUT_MS = 60 * 1000;
+const AWAY_LOGOUT_MS = 30 * 60 * 1000;
 
 let currentConversationId = null;
 let currentUser = null;
@@ -58,41 +57,14 @@ let deleteOtpCountdown = null;
 let deleteOtpSecondsLeft = 0;
 let isDeletingAccount = false;
 
-// ===== APRIL GPT - BAHASA & SUARA (BARU) =====
-let currentLanguage = "id";
-try { const saved = localStorage.getItem("april_gpt_lang"); if (saved === "en" || saved === "id") currentLanguage = saved; } catch (e) {}
+// ===== APRIL GPT - SPEAKER ENGLISH ONLY =====
+// Teks chat = Bahasa Indonesia, klik 🔊 = dibacain Bahasa Inggris
 let currentSpeakingButton = null;
 let isTranslating = false;
-
-function getLanguage() { return currentLanguage === "en" ? "en" : "id"; }
-
-function setLanguage(lang) {
-    currentLanguage = lang === "en" ? "en" : "id";
-    try { localStorage.setItem("april_gpt_lang", currentLanguage); } catch (e) {}
-    if (langSwitch) {
-        langSwitch.querySelectorAll("button").forEach(b => {
-            b.classList.toggle("active", b.dataset.lang === currentLanguage);
-        });
-    }
-    stopSpeaking();
-    console.log("APRIL GPT: Bahasa diganti ke", currentLanguage);
-}
-
-function initLanguageSwitch() {
-    if (!langSwitch) return;
-    langSwitch.querySelectorAll("button").forEach(btn => {
-        btn.addEventListener("click", () => setLanguage(btn.dataset.lang));
-    });
-    // Set tampilan awal sesuai yang tersimpan
-    langSwitch.querySelectorAll("button").forEach(b => {
-        b.classList.toggle("active", b.dataset.lang === currentLanguage);
-    });
-}
 
 function cleanTextForSpeech(text) {
     if (!text) return "";
     let out = cleanLatex(String(text));
-    // Hapus markdown: **, __, #, >, `, [], (), dll
     out = out.replace(/```[\s\S]*?```/g, " ");
     out = out.replace(/`([^`]+)`/g, "$1");
     out = out.replace(/\*\*([^*]+)\*\*/g, "$1");
@@ -112,44 +84,35 @@ function stopSpeaking() {
     if ("speechSynthesis" in window) {
         try { window.speechSynthesis.cancel(); } catch (e) {}
     }
-    if (currentSpeakingButton) {
-        currentSpeakingButton.classList.remove("is-speaking");
-        const isStopBtn = currentSpeakingButton.dataset.action === "stop";
-        if (!isStopBtn) currentSpeakingButton.innerHTML = currentSpeakingButton.dataset.originalHtml || currentSpeakingButton.innerHTML;
-        currentSpeakingButton = null;
-    }
     document.querySelectorAll(".ai-actions button.is-speaking").forEach(b => {
         b.classList.remove("is-speaking");
         if (b.dataset.originalHtml) b.innerHTML = b.dataset.originalHtml;
     });
+    currentSpeakingButton = null;
 }
 
-function speakText(rawText, lang, button) {
+function speakTextEnglish(rawText, button) {
     if (!("speechSynthesis" in window)) {
         alert("Browser HP kamu tidak mendukung suara. Coba pakai Chrome terbaru.");
         return;
     }
     const text = cleanTextForSpeech(rawText);
     if (!text) return;
-    // Kalau lagi ngomong, stop dulu
     stopSpeaking();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = lang === "en" ? "en-US" : "id-ID";
+    utterance.lang = "en-US";
     utterance.rate = 1;
     utterance.pitch = 1;
     utterance.volume = 1;
-    // Cari suara yang paling cocok
     try {
         const voices = window.speechSynthesis.getVoices() || [];
-        let voice = null;
-        if (lang === "en") voice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith("en")) || null;
-        else voice = voices.find(v => v.lang && (v.lang.toLowerCase().startsWith("id") || v.lang.toLowerCase() === "id-id")) || voices.find(v => v.lang && v.lang.toLowerCase().startsWith("id")) || null;
+        const voice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith("en")) || null;
         if (voice) utterance.voice = voice;
     } catch (e) {}
     if (button) {
         if (!button.dataset.originalHtml) button.dataset.originalHtml = button.innerHTML;
         button.classList.add("is-speaking");
-        button.innerHTML = `<i class="fa-solid fa-volume-high"></i> ${lang === "en" ? "Speaking..." : "Berbicara..."}`;
+        button.innerHTML = `🔊`;
         currentSpeakingButton = button;
     }
     utterance.onend = () => {
@@ -169,33 +132,25 @@ function speakText(rawText, lang, button) {
     window.speechSynthesis.speak(utterance);
 }
 
-async function speakWithTranslate(originalText, targetLang, button) {
+async function speakEnglish(originalText, button) {
     if (isTranslating) return;
-    // Kalau target sama dengan bahasa aktif, langsung bacain tanpa translate
-    // Tapi tetap izinkan, karena jawaban lama bisa beda bahasa dengan setting sekarang
-    // Kita cek: kalau user klik tombol yang sama dengan bahasa aktif, langsung speak
-    // Kalau beda, kita translate dulu via backend
-    const needTranslate = true; // Selalu translate via backend biar akurat, kecuali kalau user klik Dengerin biasa
-    // Untuk tombol khusus ID / EN, kita selalu translate agar hasilnya pas
     if (button) {
         if (!button.dataset.originalHtml) button.dataset.originalHtml = button.innerHTML;
         button.disabled = true;
-        button.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Menerjemahkan...`;
+        button.innerHTML = `⏳`;
     }
     isTranslating = true;
     try {
-        const data = await apiRequest(API.translate, { method: "POST", body: JSON.stringify({ text: originalText, target_language: targetLang }) });
+        const data = await apiRequest(API.translate, { method: "POST", body: JSON.stringify({ text: originalText, target_language: "en" }) });
         const translated = data.translated || originalText;
         if (button) { button.disabled = false; button.innerHTML = button.dataset.originalHtml; }
         isTranslating = false;
-        speakText(translated, targetLang, button);
+        speakTextEnglish(translated, button);
     } catch (error) {
         console.error("TRANSLATE ERROR:", error);
         if (button) { button.disabled = false; button.innerHTML = button.dataset.originalHtml; }
         isTranslating = false;
-        // Fallback: bacain teks asli aja
-        alert("Gagal menerjemahkan: " + error.message + ". Membacakan teks asli.");
-        speakText(originalText, targetLang, button);
+        alert("Gagal menerjemahkan: " + error.message);
     }
 }
 
@@ -354,14 +309,11 @@ function startAwayTimer() {
     if (awayTimer) return;
     if (isAccountModalOpen()) return;
     awayStartTime = Date.now();
-    console.log("APRIL GPT: User meninggalkan tab, timer 1 menit jalan...");
     awayTimer = setTimeout(() => { autoLogoutAway(); }, AWAY_LOGOUT_MS);
 }
 
 function stopAwayTimer() {
     if (!awayTimer) return;
-    const awayDuration = Math.round((Date.now() - awayStartTime) / 1000);
-    console.log(`APRIL GPT: User kembali setelah ${awayDuration} detik, batal auto logout.`);
     clearAwayTimer();
 }
 
@@ -370,7 +322,6 @@ async function autoLogoutAway() {
     if (isAccountModalOpen()) { clearAwayTimer(); return; }
     if (!document.hidden && document.hasFocus()) { clearAwayTimer(); return; }
     isLoggingOut = true; clearAwayTimer();
-    console.log("APRIL GPT: User pergi > 1 menit, auto logout...");
     const csrfToken = getCSRFToken();
     try {
         if (csrfToken) {
@@ -390,17 +341,13 @@ function initializeAwayLogout() {
     window.addEventListener("blur", () => { startAwayTimer(); });
     window.addEventListener("focus", () => { stopAwayTimer(); });
     window.addEventListener("pageshow", () => { stopAwayTimer(); });
-    console.log("APRIL GPT: Auto logout pindah tab 1 menit aktif.");
 }
 
 function initializeProfessorMode() {
     document.querySelectorAll(".professor-chip").forEach(btn => {
         btn.addEventListener("click", () => {
             const prompt = btn.dataset.prompt;
-            if (prompt) {
-                console.log("APRIL GPT: Chip diklik, langsung kirim -", prompt.slice(0, 40));
-                sendMessage(prompt);
-            }
+            if (prompt) { sendMessage(prompt); }
         });
     });
 }
@@ -411,7 +358,7 @@ function hideStopButton() { if (stopButton) stopButton.style.display = "none"; }
 function initializeStopButton() {
     if (!stopButton) return;
     stopButton.addEventListener("click", () => {
-        if (currentChatController) { currentChatController.abort(); console.log("APRIL GPT: User menghentikan jawaban."); }
+        if (currentChatController) { currentChatController.abort(); }
     });
 }
 
@@ -522,45 +469,24 @@ function addMessage(role, content, createdAt = null) {
     if (role === "ai") {
         const actions = document.createElement("div");
         actions.className = "message-actions ai-actions";
-        // Tombol 1: Dengerin pakai bahasa aktif
+        // CUMA 2 TOMBOL, EMOJI SAJA, TANPA TEKS
         const speakBtn = document.createElement("button");
         speakBtn.type = "button";
-        speakBtn.innerHTML = `<i class="fa-solid fa-volume-high"></i> Dengerin`;
-        speakBtn.title = "Dengarkan jawaban ini";
-        speakBtn.addEventListener("click", () => { speakText(content, getLanguage(), speakBtn); });
+        speakBtn.className = "ai-emoji-btn";
+        speakBtn.innerHTML = `🔊`;
+        speakBtn.title = "Dengarkan dalam Bahasa Inggris";
+        speakBtn.setAttribute("aria-label", "Dengarkan dalam Bahasa Inggris");
+        speakBtn.addEventListener("click", () => { speakEnglish(content, speakBtn); });
         actions.appendChild(speakBtn);
-        // Tombol 2: Dengerin Indonesia (translate dulu)
-        const speakIdBtn = document.createElement("button");
-        speakIdBtn.type = "button";
-        speakIdBtn.innerHTML = `🇮🇩 Dengerin ID`;
-        speakIdBtn.title = "Terjemahkan ke Indonesia lalu bacakan";
-        speakIdBtn.addEventListener("click", () => { speakWithTranslate(content, "id", speakIdBtn); });
-        actions.appendChild(speakIdBtn);
-        // Tombol 3: Listen English (translate dulu)
-        const speakEnBtn = document.createElement("button");
-        speakEnBtn.type = "button";
-        speakEnBtn.innerHTML = `🇺🇸 Listen EN`;
-        speakEnBtn.title = "Translate to English then listen";
-        speakEnBtn.addEventListener("click", () => { speakWithTranslate(content, "en", speakEnBtn); });
-        actions.appendChild(speakEnBtn);
-        // Tombol 4: Berhenti
         const stopSpeakBtn = document.createElement("button");
         stopSpeakBtn.type = "button";
+        stopSpeakBtn.className = "ai-emoji-btn";
         stopSpeakBtn.dataset.action = "stop";
-        stopSpeakBtn.innerHTML = `<i class="fa-solid fa-stop"></i> Berhenti`;
+        stopSpeakBtn.innerHTML = `⏹️`;
         stopSpeakBtn.title = "Hentikan suara";
+        stopSpeakBtn.setAttribute("aria-label", "Hentikan suara");
         stopSpeakBtn.addEventListener("click", () => { stopSpeaking(); });
         actions.appendChild(stopSpeakBtn);
-        // Tombol 5: Copy (yang lama kamu, dipertahankan)
-        const copyButton = document.createElement("button");
-        copyButton.type = "button";
-        copyButton.innerHTML = `<i class="fa-regular fa-copy"></i> Copy response`;
-        copyButton.addEventListener("click", async () => {
-            const success = await copyText(cleanLatex(content));
-            copyButton.innerHTML = success ? '<i class="fa-solid fa-check"></i> Copied' : "Copy failed";
-            setTimeout(() => { copyButton.innerHTML = `<i class="fa-regular fa-copy"></i> Copy response`; }, 1500);
-        });
-        actions.appendChild(copyButton);
         messageContent.appendChild(actions);
     }
     message.appendChild(avatar);
@@ -668,7 +594,6 @@ async function refreshConversationList() {
             const data = await apiRequest(API.conversations, { method: "GET" });
             const conversations = Array.isArray(data.conversations) ? data.conversations : [];
             renderConversationHistory(conversations);
-            console.log("APRIL GPT: Conversation history updated.", conversations.length);
             return conversations;
         } catch (error) {
             console.error("LOAD CONVERSATION LIST ERROR:", error);
@@ -854,7 +779,7 @@ async function sendMessage(customMessage = null) {
     const startTime = performance.now();
     currentChatController = new AbortController();
     try {
-        const payload = { message, conversation_id: currentConversationId, language: getLanguage() };
+        const payload = { message, conversation_id: currentConversationId };
         const data = await apiRequest(API.chat, { method: "POST", body: JSON.stringify(payload), signal: currentChatController.signal });
         const answer = data.reply;
         if (typeof answer !== "string" || !answer.trim()) throw new Error("April GPT memberikan jawaban kosong.");
@@ -863,14 +788,10 @@ async function sendMessage(customMessage = null) {
         updateActiveHistoryItem(); await refreshConversationList();
         const elapsed = (performance.now() - startTime) / 1000;
         console.log(`%c APRIL GPT RESPONSE: ${elapsed.toFixed(2)} SECONDS `, "background:#27e69a;color:#080b0f;padding:8px;font-weight:bold;");
-        if (data.model) console.log("APRIL GPT MODEL:", data.model);
-        if (data.response_time) console.log("SERVER RESPONSE TIME:", data.response_time);
-        if (data.language) console.log("APRIL GPT LANGUAGE:", data.language);
     } catch (error) {
         removeTyping();
         if (error.name === "AbortError") {
             addMessage("ai", "Jawaban dihentikan atas permintaan Anda. Silakan tanyakan kembali jika ingin melanjutkan.");
-            console.log("APRIL GPT: Jawaban dihentikan user.");
         } else {
             console.error("APRIL GPT ERROR:", error);
             addMessage("ai", `**Terjadi kesalahan.**\n\n${error.message}`);
@@ -912,7 +833,6 @@ function createNewChat() {
     stopSpeaking();
     saveCurrentConversationId(null);
     resetChatInterface(); updateActiveHistoryItem(); closeSidebar();
-    console.log("APRIL GPT: New conversation created.");
 }
 
 if (newChatButton) newChatButton.addEventListener("click", createNewChat);
@@ -928,7 +848,6 @@ async function deleteConversationById(conversationId) {
             saveCurrentConversationId(null); resetChatInterface();
         }
         await refreshConversationList();
-        console.log("APRIL GPT: Conversation deleted from SQLite.", conversationId);
     } catch (error) {
         console.error("DELETE CONVERSATION ERROR:", error);
         alert("Gagal menghapus percakapan: " + error.message);
@@ -960,7 +879,6 @@ async function loadConversation(conversationId) {
         saveCurrentConversationId(conversationId);
         renderConversationMessages(conversationMessages);
         updateActiveHistoryItem(); closeSidebar();
-        console.log("APRIL GPT: Conversation loaded.", conversationId);
     } catch (error) {
         console.error("LOAD CONVERSATION ERROR:", error);
         alert("Gagal membuka percakapan: " + error.message);
@@ -976,7 +894,6 @@ async function restoreConversation() {
         saveCurrentConversationId(storedId);
         renderConversationMessages(data.messages);
         updateActiveHistoryItem();
-        console.log("APRIL GPT: Previous conversation restored.");
     } catch (error) {
         console.error("RESTORE CONVERSATION ERROR:", error);
         saveCurrentConversationId(null); resetChatInterface();
@@ -1015,7 +932,6 @@ async function checkSystemStatus() {
         const data = await readResponseData(response);
         const connected = data.success === true && data.ai_connected === true;
         updateConnectionStatus(connected);
-        console.log("APRIL GPT SYSTEM STATUS:", data);
     } catch (error) { updateConnectionStatus(false); console.error("SYSTEM STATUS ERROR:", error); }
 }
 
@@ -1026,8 +942,6 @@ document.querySelectorAll('a[href="#"]').forEach(link => { link.addEventListener
 async function initializeAprilGPT() {
     if (initializationStarted) return;
     initializationStarted = true;
-    console.log("%c APRIL GPT INITIALIZING - PROFESSOR MODE ", "background:#27e69a;color:#080b0f;padding:10px;font-weight:bold;");
-    initLanguageSwitch();
     initializeProfessorMode();
     initializeStopButton();
     initializeAwayLogout();
@@ -1040,7 +954,6 @@ async function initializeAprilGPT() {
     await restoreConversation();
     updateActiveHistoryItem();
     if (messageInput) messageInput.focus();
-    console.log("%c APRIL GPT INITIALIZED - PROFESSOR MODE ACTIVE ", "background:#27e69a;color:#080b0f;padding:10px;font-weight:bold;");
 }
 
 if (document.readyState === "loading") {
