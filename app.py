@@ -31,7 +31,8 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 _IS_HTTPS = os.getenv("FLASK_HTTPS", "").lower() == "true"
 app.config["SESSION_COOKIE_SECURE"] = _IS_HTTPS
-app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(minutes=1)
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(minutes=30)
+app.config["IDLE_TIMEOUT_SECONDS"] = 60
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
 
 @app.after_request
@@ -453,11 +454,11 @@ def initialize_database():
         print("AUTH      : ENABLED + EMAIL OTP (HASHED) REGISTER & LOGIN")
         print("SMTP      : CONFIGURED" if Config.SMTP_USER else "SMTP      : NOT CONFIGURED")
         print("OWNERSHIP : ENABLED")
-        print("CSRF      : ENABLED")
+        print("CSRF      : ENABLED - FIXED")
         print("HEADERS   : ENABLED")
         print("OTP LIMIT : 5x SALAH = HANGUS")
         print("USERNAME  : CASE-SENSITIVE LOGIN")
-        print("SESSION   : 1 MENIT AUTO LOGOUT - KEAMANAN PRAKTIS")
+        print("SESSION   : 30 MENIT + IDLE 1 MENIT AUTO LOGOUT")
         print("Powered by. MR ONE")
         print("=" * 60)
     except Exception:
@@ -490,12 +491,27 @@ def generate_csrf_token():
 
 @app.context_processor
 def inject_template_helpers():
-    return {"csrf_token": generate_csrf_token}
+    return {"csrf_token": generate_csrf_token()}
 
 @app.before_request
-def csrf_protection():
-    generate_csrf_token()
+def csrf_protection_and_idle():
+    session.permanent = True
+    # 1. IDLE 1 MENIT - hanya untuk user yang sudah login, dan BUKAN di halaman auth / OTP
+    idle_exempt = ["/login", "/verify-login-otp", "/resend-login-otp", "/register", "/verify-otp", "/resend-otp", "/api/status", "/logout"]
+    if session.get("user_id") and request.path not in idle_exempt and not request.path.startswith("/static"):
+        now = time.time()
+        last = session.get("last_activity", now)
+        if now - last > app.config.get("IDLE_TIMEOUT_SECONDS", 60):
+            session.clear()
+            print("AUTO LOGOUT IDLE 1 MENIT")
+            if request.path.startswith("/api/"):
+                return jsonify({"success": False, "error": "Sesi berakhir karena tidak aktif 1 menit. Silakan login kembali.", "login_required": True}), 401
+            return redirect(url_for("login"))
+        session["last_activity"] = now
+    # 2. CSRF - JANGAN generate token baru saat POST, cek token lama saja
     if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+        if not session.get("_csrf_token"):
+            generate_csrf_token()
         return None
     expected_token = session.get("_csrf_token")
     provided_token = request.headers.get("X-CSRF-Token") or request.form.get("csrf_token")
@@ -505,6 +521,7 @@ def csrf_protection():
         print("=" * 55)
         print("REQUEST:", request.method, request.path)
         print("STATUS : INVALID TOKEN")
+        print("EXPECTED ADA:", bool(expected_token), "PROVIDED ADA:", bool(provided_token))
         print("=" * 55)
         if request.path.startswith("/api/"):
             return jsonify({"success": False, "error": "Token keamanan tidak valid atau kedaluwarsa. Muat ulang halaman, lalu coba kembali."}), 403
@@ -761,15 +778,14 @@ def verify_login_otp():
                 try:
                     user_id = session.get("pending_login_user_id")
                     username = session.get("pending_login_username")
+                    _csrf = session.get("_csrf_token")
                     mark_otp_used(row["id"])
-                    session.pop("pending_login_user_id", None)
-                    session.pop("pending_login_username", None)
-                    session.pop("pending_login_email", None)
                     session.clear()
                     session["user_id"] = user_id
                     session["username"] = username
+                    session["_csrf_token"] = _csrf
+                    session["last_activity"] = time.time()
                     session.permanent = True
-                    generate_csrf_token()
                     print(f"LOGIN OTP SUCCESS: {username} / {email} IP={request.remote_addr}")
                     try:
                         send_login_success_email(email, username)
@@ -1189,10 +1205,10 @@ if __name__ == "__main__":
     print("SMTP:", "CONFIGURED" if Config.SMTP_USER else "NOT CONFIGURED")
     print("AUTHENTICATION : ENABLED + OTP (HASHED) REGISTER & LOGIN")
     print("USER ISOLATION : ENABLED")
-    print("CSRF PROTECTION: ENABLED")
+    print("CSRF PROTECTION: ENABLED - FIXED")
     print("SECURITY HEADERS: ENABLED")
     print("USERNAME       : CASE-SENSITIVE")
-    print("SESSION        : 1 MENIT AUTO LOGOUT - KEAMANAN PRAKTIS")
+    print("SESSION        : 30 MENIT + IDLE 1 MENIT AUTO LOGOUT")
     print("DELETE ACCOUNT : ENABLED - Opsi B (HAPUS + Password + OTP + Projects)")
     print("LOGIN EMAIL    : ENABLED - Jam WIB Saja + HTML Table Rata + Lokasi Real-Time")
     print("REGISTER EMAIL : ENABLED - Akun Berhasil Dibuat")
