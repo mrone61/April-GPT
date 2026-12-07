@@ -39,7 +39,7 @@ const API = { chat: "/api/chat", status: "/api/status", me: "/api/me", logout: "
 const STORAGE_PREFIX = "april_gpt_current_conversation_user_";
 const MAX_MESSAGE_LENGTH = 8000;
 const MUTATING_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
-const AWAY_LOGOUT_MS = 30 * 60 * 1000;
+const AWAY_LOGOUT_MS = 60 * 1000;
 
 let currentConversationId = null;
 let currentUser = null;
@@ -57,12 +57,15 @@ let deleteOtpCountdown = null;
 let deleteOtpSecondsLeft = 0;
 let isDeletingAccount = false;
 
-// ===== APRIL GPT - SPEAKER ENGLISH ONLY - ANTRI PER KALIMAT =====
+// ===== SPEAKER ENGLISH - ICON MODERN INTERNASIONAL =====
 let currentSpeakingButton = null;
 let isTranslating = false;
 let speechQueue = [];
 let isSpeakingQueue = false;
 let currentUtterance = null;
+const SPEAKER_ICON = '<i class="fa-solid fa-volume-high"></i>';
+const STOP_ICON = '<i class="fa-solid fa-stop"></i>';
+const LOADING_ICON = '<i class="fa-solid fa-spinner fa-spin"></i>';
 
 function cleanTextForSpeech(text) {
     if (!text) return "";
@@ -167,7 +170,7 @@ async function speakEnglish(originalText, button) {
     if (button) {
         if (!button.dataset.originalHtml) button.dataset.originalHtml = button.innerHTML;
         button.disabled = true;
-        button.innerHTML = `⏳`;
+        button.innerHTML = LOADING_ICON;
     }
     isTranslating = true;
     try {
@@ -338,11 +341,14 @@ function startAwayTimer() {
     if (awayTimer) return;
     if (isAccountModalOpen()) return;
     awayStartTime = Date.now();
+    console.log("APRIL GPT: User meninggalkan tab, timer 1 menit jalan...");
     awayTimer = setTimeout(() => { autoLogoutAway(); }, AWAY_LOGOUT_MS);
 }
 
 function stopAwayTimer() {
     if (!awayTimer) return;
+    const awayDuration = Math.round((Date.now() - awayStartTime) / 1000);
+    console.log(`APRIL GPT: User kembali setelah ${awayDuration} detik, batal auto logout.`);
     clearAwayTimer();
 }
 
@@ -351,6 +357,7 @@ async function autoLogoutAway() {
     if (isAccountModalOpen()) { clearAwayTimer(); return; }
     if (!document.hidden && document.hasFocus()) { clearAwayTimer(); return; }
     isLoggingOut = true; clearAwayTimer();
+    console.log("APRIL GPT: User pergi > 1 menit, auto logout...");
     const csrfToken = getCSRFToken();
     try {
         if (csrfToken) {
@@ -370,6 +377,7 @@ function initializeAwayLogout() {
     window.addEventListener("blur", () => { startAwayTimer(); });
     window.addEventListener("focus", () => { stopAwayTimer(); });
     window.addEventListener("pageshow", () => { stopAwayTimer(); });
+    console.log("APRIL GPT: Auto logout pindah tab 1 menit aktif.");
 }
 
 function initializeProfessorMode() {
@@ -500,19 +508,19 @@ function addMessage(role, content, createdAt = null) {
         actions.className = "message-actions ai-actions";
         const speakBtn = document.createElement("button");
         speakBtn.type = "button";
-        speakBtn.className = "ai-emoji-btn";
-        speakBtn.innerHTML = `🔊`;
-        speakBtn.title = "Dengarkan dalam Bahasa Inggris";
-        speakBtn.setAttribute("aria-label", "Dengarkan dalam Bahasa Inggris");
+        speakBtn.className = "ai-icon-btn";
+        speakBtn.innerHTML = SPEAKER_ICON;
+        speakBtn.title = "Listen in English";
+        speakBtn.setAttribute("aria-label", "Listen in English");
         speakBtn.addEventListener("click", () => { speakEnglish(content, speakBtn); });
         actions.appendChild(speakBtn);
         const stopSpeakBtn = document.createElement("button");
         stopSpeakBtn.type = "button";
-        stopSpeakBtn.className = "ai-emoji-btn";
+        stopSpeakBtn.className = "ai-icon-btn";
         stopSpeakBtn.dataset.action = "stop";
-        stopSpeakBtn.innerHTML = `⏹️`;
-        stopSpeakBtn.title = "Hentikan suara";
-        stopSpeakBtn.setAttribute("aria-label", "Hentikan suara");
+        stopSpeakBtn.innerHTML = STOP_ICON;
+        stopSpeakBtn.title = "Stop audio";
+        stopSpeakBtn.setAttribute("aria-label", "Stop audio");
         stopSpeakBtn.addEventListener("click", () => { stopSpeaking(); });
         actions.appendChild(stopSpeakBtn);
         messageContent.appendChild(actions);
