@@ -57,7 +57,7 @@ let deleteOtpCountdown = null;
 let deleteOtpSecondsLeft = 0;
 let isDeletingAccount = false;
 
-// ===== SPEAKER - GAYA PENYIAR BERITA =====
+// ===== SPEAKER - PENYIAR BERITA - FIX ENTER 1 BARIS / 2 BARIS =====
 let currentSpeakingButton = null;
 let isTranslating = false;
 let speechQueue = [];
@@ -81,17 +81,45 @@ function cleanTextForSpeech(text) {
     out = out.replace(/^>\s+/gm, "");
     out = out.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
     out = out.replace(/https?:\/\/\S+/g, " ");
+
+    // HAPUS BULLET & MINUS - BIAR NGGAK DIBACA "MINUS"
+    out = out.split("\n").map(line => {
+        let l = line.trim();
+        l = l.replace(/^[-*•+\u2013\u2014\u2022]\s+/, "");
+        l = l.replace(/^\d+[.)]\s+/, "");
+        l = l.replace(/^[a-zA-Z][.)]\s+/, "");
+        return l;
+    }).join("\n");
+    out = out.replace(/(\d+)\s*-\s*(\d+)/g, "$1 to $2");
+    out = out.replace(/(\d+)\s*\u2013\s*(\d+)/g, "$1 to $2");
+    out = out.replace(/(\d+)\s*\u2014\s*(\d+)/g, "$1 to $2");
+    out = out.replace(/\s*[-_\u2013\u2014]\s*/g, " ");
     out = out.replace(/[*#_`~|]/g, " ");
+
+    // ===== FIX UTAMA: ENTER 1 BARIS / 2 BARIS / 10 BARIS = JADI 1 SPASI AJA =====
+    // Ini yang kamu maksud bro:
+    // "Sysvshbd\n\n\nAtau dua baris" -> "Sysvshbd Atau dua baris"
+    // Jadi NGGAK ADA LAGI jeda lama gara-gara enter ke bawah
+    out = out.replace(/\r\n/g, "\n");
+    out = out.replace(/\r/g, "\n");
+    // Semua enter beruntun, mau 1, 2, 5 baris, hajar jadi 1 spasi
     out = out.replace(/\n+/g, " ");
+    // Semua spasi beruntun, tab, spasi ganda, hajar jadi 1 spasi
+    out = out.replace(/[ \t]+/g, " ");
+    out = out.replace(/\s+/g, " ").trim();
+
     out = out.replace(/\.{2,}/g, ".");
     out = out.replace(/\s+,\s+/g, ", ");
     out = out.replace(/\s+\.\s+/g, ". ");
+    out = out.replace(/\s+/g, " ").trim();
+    out = out.replace(/\bminus\b/gi, " ");
     out = out.replace(/\s+/g, " ").trim();
     return out.slice(0, 8000);
 }
 
 function splitToSentences(text) {
     const cleaned = cleanTextForSpeech(text);
+    // Udah nggak ada \n lagi di sini, jadi 100% mengalir kayak penyiar
     const sentences = cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [cleaned];
     const chunks = [];
     let current = "";
