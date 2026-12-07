@@ -9,6 +9,7 @@ import hmac
 import smtplib
 import random
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from collections import defaultdict, deque
@@ -242,44 +243,61 @@ def send_login_success_email(to_email, username):
         print("SMTP NOT CONFIGURED: skip email login berhasil")
         return False
     try:
-        login_time = datetime.now().strftime("%d %B %Y, %H:%M WIB")
+        now_wib = datetime.now(ZoneInfo("Asia/Jakarta"))
+        login_time = now_wib.strftime("%d %B %Y, %H:%M WIB")
         try:
             login_ip = get_client_ip()
         except Exception:
             login_ip = "Tidak diketahui"
         location, isp, tz = get_location_details(login_ip)
-        msg = MIMEMultipart()
+        msg = MIMEMultipart("alternative")
         msg["From"] = Config.SMTP_FROM
         msg["To"] = to_email
         msg["Subject"] = "Login Berhasil - April GPT - " + location
-        body = f"""
+        plain_body = f"""
 Halo {username},
 
 Kamu baru saja berhasil login ke April GPT.
 
-{'Email':<12} : {to_email}
-{'Username':<12} : {username}
-{'Waktu Login':<12} : {login_time}
-{'IP Address':<12} : {login_ip}
-{'Lokasi':<12} : {location}
-{'ISP':<12} : {isp}
-{'Timezone':<12} : {tz}
+Email       : {to_email}
+Username    : {username}
+Waktu Login : {login_time}
+IP Address  : {login_ip}
+Lokasi      : {location}
+ISP         : {isp}
+Timezone    : {tz}
 
 Jika lokasi di atas memang kamu (misal Manado, North Sulawesi), abaikan email ini.
-Jika lokasi di atas BUKAN kamu, misal login dari kota / negara lain yang tidak kamu kenal, segera login dan ganti password kamu. Kemungkinan akun kamu sedang dicoba dibobol orang lain.
-
-Jangan bagikan email ini ke siapapun.
+Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu.
 
 - April GPT
 Powered by. MR ONE
 """
-        msg.attach(MIMEText(body, "plain"))
+        html_body = f"""
+<html><body style="font-family: Arial, sans-serif; color: #111111;">
+<p>Halo <b>{username}</b>,</p>
+<p>Kamu baru saja berhasil login ke April GPT.</p>
+<table cellpadding="0" cellspacing="0" style="border-collapse: collapse; font-size: 14px;">
+<tr><td style="padding: 3px 0; width: 120px;">Email</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{to_email}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">Username</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{username}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">Waktu Login</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{login_time}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">IP Address</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{login_ip}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">Lokasi</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{location}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">ISP</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{isp}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">Timezone</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{tz}</td></tr>
+</table>
+<p>Jika lokasi di atas memang kamu (misal Manado, North Sulawesi), abaikan email ini.<br>Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu.</p>
+<p>- April GPT<br>Powered by. MR ONE</p>
+</body></html>
+"""
+        msg.attach(MIMEText(plain_body, "plain"))
+        msg.attach(MIMEText(html_body, "html"))
         server = smtplib.SMTP(Config.SMTP_HOST, Config.SMTP_PORT, timeout=20)
         server.starttls()
         server.login(Config.SMTP_USER, Config.SMTP_PASS)
         server.send_message(msg)
         server.quit()
-        print(f"LOGIN SUCCESS EMAIL SENT TO {to_email} - {location} - {isp}")
+        print(f"LOGIN SUCCESS EMAIL SENT TO {to_email} - {location} - {isp} - {login_time}")
         return True
     except Exception as e:
         print("SEND LOGIN SUCCESS EMAIL ERROR:", e)
@@ -1102,7 +1120,7 @@ if __name__ == "__main__":
     print("USERNAME       : CASE-SENSITIVE")
     print("SESSION        : 12 JAM")
     print("DELETE ACCOUNT : ENABLED - Opsi B (HAPUS + Password + OTP + Projects)")
-    print("LOGIN EMAIL    : ENABLED - Kirim Email Login Berhasil + Lokasi + Rata Kiri")
+    print("LOGIN EMAIL    : ENABLED - Jam WIB Saja + HTML Table Rata")
     print("Powered by. MR ONE")
     print("DEBUG MODE     :", "ENABLED - JANGAN DI PRODUCTION" if _debug else "DISABLED - AMAN")
     print("=" * 60)
