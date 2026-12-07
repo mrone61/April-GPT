@@ -58,7 +58,7 @@
             <form action="{{ url_for('resend_login_otp') }}" method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="resend-button">Kirim Ulang Kode OTP</button></form>
             <div class="auth-footer">Salah akun? <a href="{{ url_for('login') }}">Kembali ke Login</a></div>
         </section>
-        <footer class="copyright">Powered By. Lina Aprilia Sabarofek</footer>
+        <footer class="copyright">Powered By. MR ONE</footer>
     </main>
     <script>
         const otpInput=document.getElementById("otp"); otpInput.focus();
