@@ -201,9 +201,19 @@ if (logoutButton) logoutButton.addEventListener("click", logoutUser);
 
 function clearAwayTimer() { if (awayTimer) { clearTimeout(awayTimer); awayTimer = null; } }
 
+// FIX UTAMA: cek apakah modal pengaturan / hapus akun lagi kebuka
+function isAccountModalOpen() {
+    const deleteOpen = deleteAccountModal && deleteAccountModal.style.display !== "none" && deleteAccountModal.style.display !== "";
+    const settingsOpen = settingsModal && settingsModal.style.display !== "none" && settingsModal.style.display !== "";
+    return !!(deleteOpen || settingsOpen);
+}
+
 function startAwayTimer() {
     if (isLoggingOut) return;
     if (awayTimer) return;
+    // FIX: jangan auto logout kalau lagi urus hapus akun / pengaturan
+    // karena user pasti pindah tab buka email buat copy OTP
+    if (isAccountModalOpen()) return;
     awayStartTime = Date.now();
     console.log("APRIL GPT: User meninggalkan tab, timer 1 menit jalan...");
     awayTimer = setTimeout(() => { autoLogoutAway(); }, AWAY_LOGOUT_MS);
@@ -218,6 +228,8 @@ function stopAwayTimer() {
 
 async function autoLogoutAway() {
     if (isLoggingOut) return;
+    // FIX: batalin auto logout kalau ternyata modal hapus akun kebuka pas timer habis
+    if (isAccountModalOpen()) { clearAwayTimer(); return; }
     if (!document.hidden && document.hasFocus()) { clearAwayTimer(); return; }
     isLoggingOut = true; clearAwayTimer();
     console.log("APRIL GPT: User pergi > 1 menit, auto logout...");
@@ -542,6 +554,7 @@ function resetDeleteAccountForm() {
 
 function openSettings() {
     if (!settingsModal) return;
+    clearAwayTimer(); // FIX: matiin auto logout pas buka pengaturan
     if (currentUser) updateUserInterface(currentUser);
     settingsModal.style.display = "flex";
     if (settingsOverlay) settingsOverlay.style.display = "block";
@@ -558,6 +571,7 @@ function closeSettings() {
 function openDeleteAccount() {
     closeSettings();
     resetDeleteAccountForm();
+    clearAwayTimer(); // FIX: matiin auto logout pas buka modal hapus akun, biar bisa copy OTP dari email
     if (!deleteAccountModal) return;
     deleteAccountModal.style.display = "flex";
     if (deleteAccountOverlay) deleteAccountOverlay.style.display = "block";
