@@ -227,7 +227,7 @@ Jika kamu salah memasukkan kode sebanyak 5 kali, kode akan hangus dan kamu harus
 
 Jika kamu tidak merasa melakukan ini, abaikan email ini.
 
-Jekson Kambu
+MR ONE
 Developer
 """
         msg.attach(MIMEText(body, "plain"))
@@ -277,7 +277,7 @@ Jika ini BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di
 
 Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.
 
-Jekson Kambu
+MR ONE
 Developer
 """
         html_body = f"""
@@ -295,7 +295,7 @@ Developer
 </table>
 <p>Jika ini memang kamu, abaikan email ini.<br>Jika ini BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di halaman Login.</p>
 <p>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.</p>
-<p style="margin:0; line-height:1.4;">Jekson Kambu<br>Developer</p>
+<p style="margin:0; line-height:1.4;">MR ONE<br>Developer</p>
 </body></html>
 """
         msg.attach(MIMEText(plain_body, "plain"))
@@ -343,7 +343,7 @@ Timezone    : {tz}
 
 Silakan login untuk mulai memakai April GPT. Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.
 
-Jekson Kambu
+MR ONE
 Developer
 """
         html_body = f"""
@@ -360,7 +360,7 @@ Developer
 <tr><td style="padding: 3px 0; width: 120px;">Timezone</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{tz}</td></tr>
 </table>
 <p>Silakan login untuk mulai memakai April GPT.<br>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.</p>
-<p style="margin:0; line-height:1.4;">Jekson Kambu<br>Developer</p>
+<p style="margin:0; line-height:1.4;">MR ONE<br>Developer</p>
 </body></html>
 """
         msg.attach(MIMEText(plain_body, "plain"))
@@ -411,7 +411,7 @@ Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu lewat Lupa 
 
 Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.
 
-Jekson Kambu
+MR ONE
 Developer
 """
         html_body = f"""
@@ -429,7 +429,7 @@ Developer
 </table>
 <p>Jika lokasi di atas memang kamu (misal Manado, North Sulawesi), abaikan email ini.<br>Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di halaman Login.</p>
 <p>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.</p>
-<p style="margin:0; line-height:1.4;">Jekson Kambu<br>Developer</p>
+<p style="margin:0; line-height:1.4;">MR ONE<br>Developer</p>
 </body></html>
 """
         msg.attach(MIMEText(plain_body, "plain"))
