@@ -33,17 +33,43 @@
         .toggle-password { position: absolute; top: 50%; right: 13px; transform: translateY(-50%); border: none; background: transparent; color: var(--muted); cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 600; }
         .toggle-password:hover { color: var(--accent); }
         .error-message { margin-bottom: 20px; padding: 12px 14px; border: 1px solid rgba(239, 100, 100, 0.25); border-radius: 9px; background: rgba(239, 100, 100, 0.08); color: #ff9292; font-size: 12px; line-height: 1.6; }
+        .success-message { margin-bottom: 20px; padding: 12px 14px; border: 1px solid rgba(25, 185, 129, 0.35); border-radius: 9px; background: rgba(25, 185, 129, 0.10); color: #7ee9bd; font-size: 12px; line-height: 1.6; }
         .submit-button { width: 100%; height: 49px; margin-top: 5px; border: none; border-radius: 9px; background: var(--accent); color: #071b14; font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer; transition: background 0.2s, transform 0.2s; }
         .submit-button:hover { background: var(--accent-hover); transform: translateY(-1px); }
         .submit-button:active { transform: translateY(0); }
-        .submit-button:focus-visible, .toggle-password:focus-visible, .auth-footer a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-        .auth-footer { margin-top: 23px; text-align: center; color: var(--muted); font-size: 12px; line-height: 1.8; }
+        .submit-button:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+        .submit-button:focus-visible, .toggle-password:focus-visible, .auth-footer a:focus-visible, .forgot-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+        /* LUPA PASSWORD DI BAWAH TOMBOL LOGIN - RAPI & PROFESIONAL */
+        .forgot-wrap { margin-top: 16px; text-align: center; }
+        .forgot-link { background: none; border: none; color: var(--accent); cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 700; padding: 4px 8px; }
+        .forgot-link:hover { text-decoration: underline; }
+        .auth-footer { margin-top: 16px; text-align: center; color: var(--muted); font-size: 12px; line-height: 1.8; }
         .auth-footer a { color: var(--accent); font-weight: 700; text-decoration: none; }
         .auth-footer a:hover { text-decoration: underline; }
         .security-note { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 21px; color: #7e8792; font-size: 11px; }
         .security-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
         .copyright { margin-top: 27px; text-align: center; color: #646c77; font-size: 10px; letter-spacing: 0.5px; }
-        @media (max-width: 480px) { .auth-card { padding: 25px 21px; } .brand h1 { font-size: 24px; } }
+        /* MODAL LUPA PASSWORD */
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 50; }
+        .modal { display: none; position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(100% - 36px); max-width: 440px; max-height: 92vh; overflow-y: auto; padding: 28px; border: 1px solid var(--border); border-radius: 17px; background: #202329; z-index: 51; box-shadow: 0 20px 65px rgba(0,0,0,0.4); }
+        .modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+        .modal-header h3 { font-size: 19px; font-weight: 700; }
+        .modal-header p { margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+        .modal-close { border: none; background: #191c21; color: var(--text); width: 32px; height: 32px; border-radius: 8px; cursor: pointer; font-size: 16px; flex-shrink: 0; }
+        .modal-close:hover { background: #2a2f36; }
+        .steps { display: flex; gap: 6px; margin: 16px 0 20px; }
+        .step-dot { flex: 1; height: 4px; border-radius: 99px; background: #343a43; }
+        .step-dot.active { background: var(--accent); }
+        .otp-row { display: flex; gap: 10px; }
+        .otp-row .form-control { flex: 1; letter-spacing: 4px; text-align: center; font-size: 16px; font-weight: 700; }
+        .otp-btn { flex-shrink: 0; height: 48px; padding: 0 14px; border: 1px solid var(--accent); border-radius: 9px; background: transparent; color: var(--accent); font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+        .otp-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .hint { margin-top: 8px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+        .modal-error { display: none; margin-bottom: 16px; padding: 11px 13px; border: 1px solid rgba(239,100,100,0.25); border-radius: 9px; background: rgba(239,100,100,0.08); color: #ff9292; font-size: 12px; line-height: 1.6; }
+        .modal-success { display: none; margin-bottom: 16px; padding: 11px 13px; border: 1px solid rgba(25,185,129,0.35); border-radius: 9px; background: rgba(25,185,129,0.10); color: #7ee9bd; font-size: 12px; line-height: 1.6; }
+        .link-btn { background: none; border: none; color: var(--muted); cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 600; margin-top: 14px; }
+        .link-btn:hover { color: var(--accent); }
+        @media (max-width: 480px) { .auth-card { padding: 25px 21px; } .brand h1 { font-size: 24px; } .modal { padding: 22px 20px; } }
     </style>
 </head>
 <body>
@@ -61,8 +87,10 @@
             {% if error %}
                 <div class="error-message" role="alert">{{ error }}</div>
             {% endif %}
+            {% if success %}
+                <div class="success-message" role="alert">{{ success }}</div>
+            {% endif %}
             <form action="{{ url_for('login') }}" method="POST" autocomplete="on">
-                <!-- CSRF SECURITY TOKEN - FIX: tanpa () -->
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <div class="form-group">
                     <label for="username">Username</label>
@@ -77,12 +105,77 @@
                 </div>
                 <button type="submit" class="submit-button">Login ke April GPT</button>
             </form>
+            <!-- LUPA PASSWORD DI BAWAH TOMBOL LOGIN -->
+            <div class="forgot-wrap">
+                <button type="button" class="forgot-link" id="openForgotBtn">Lupa Password?</button>
+            </div>
             <div class="auth-footer">
                 Belum memiliki akun? <a href="{{ url_for('register') }}">Daftar sekarang</a>
             </div>
         </section>
         <footer class="copyright">Powered By. MR ONE</footer>
     </main>
+
+    <!-- MODAL LUPA PASSWORD -->
+    <div class="modal-overlay" id="forgotOverlay"></div>
+    <div class="modal" id="forgotModal" role="dialog" aria-modal="true" aria-labelledby="forgotTitle">
+        <div class="modal-header">
+            <div>
+                <h3 id="forgotTitle">Lupa Password</h3>
+                <p id="forgotDesc">Masukkan email akun kamu, kami kirim kode OTP untuk reset password.</p>
+            </div>
+            <button type="button" class="modal-close" id="closeForgotBtn" aria-label="Tutup">✕</button>
+        </div>
+        <div class="steps">
+            <div class="step-dot active" id="stepDot1"></div>
+            <div class="step-dot" id="stepDot2"></div>
+            <div class="step-dot" id="stepDot3"></div>
+        </div>
+        <div class="modal-error" id="forgotError"></div>
+        <div class="modal-success" id="forgotSuccess"></div>
+
+        <form id="forgotStep1">
+            <div class="form-group">
+                <label for="forgotEmail">Email Akun</label>
+                <input type="email" id="forgotEmail" class="form-control" placeholder="nama@email.com" autocomplete="email" required>
+                <p class="hint">Kode OTP akan dikirim ke email ini. Berlaku 5 menit.</p>
+            </div>
+            <button type="submit" class="submit-button" id="forgotStep1Btn">Kirim OTP</button>
+        </form>
+
+        <form id="forgotStep2" style="display:none;">
+            <div class="form-group">
+                <label for="forgotOtp">Kode OTP</label>
+                <div class="otp-row">
+                    <input type="text" id="forgotOtp" class="form-control" placeholder="123456" inputmode="numeric" maxlength="6" autocomplete="one-time-code" required>
+                    <button type="button" class="otp-btn" id="resendForgotOtpBtn">Kirim OTP</button>
+                </div>
+                <p class="hint" id="forgotOtpHint">Cek inbox / spam email kamu.</p>
+            </div>
+            <button type="submit" class="submit-button" id="forgotStep2Btn">Verifikasi OTP</button>
+            <button type="button" class="link-btn" id="backToEmailBtn">← Ganti email</button>
+        </form>
+
+        <form id="forgotStep3" style="display:none;">
+            <div class="form-group">
+                <label for="forgotNewPassword">Password Baru</label>
+                <div class="input-wrapper">
+                    <input type="password" id="forgotNewPassword" class="form-control password-input" placeholder="Min 8 karakter, huruf + angka" minlength="8" maxlength="128" autocomplete="new-password" required>
+                    <button type="button" class="toggle-password" data-target="forgotNewPassword" aria-label="Tampilkan password">Lihat</button>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="forgotConfirmPassword">Ulangi Password Baru</label>
+                <div class="input-wrapper">
+                    <input type="password" id="forgotConfirmPassword" class="form-control password-input" placeholder="Ulangi password baru" minlength="8" maxlength="128" autocomplete="new-password" required>
+                    <button type="button" class="toggle-password" data-target="forgotConfirmPassword" aria-label="Tampilkan password">Lihat</button>
+                </div>
+                <p class="hint">Password minimal 8 karakter, harus ada huruf dan angka.</p>
+            </div>
+            <button type="submit" class="submit-button" id="forgotStep3Btn">Reset Password</button>
+        </form>
+    </div>
+
     <script>
         document.querySelectorAll(".toggle-password").forEach(button => {
             button.addEventListener("click", () => {
@@ -92,6 +185,171 @@
                 if (input.type === "password") { input.type = "text"; button.textContent = "Sembunyi"; button.setAttribute("aria-label", "Sembunyikan password"); }
                 else { input.type = "password"; button.textContent = "Lihat"; button.setAttribute("aria-label", "Tampilkan password"); }
             });
+        });
+
+        const forgotModal = document.getElementById("forgotModal");
+        const forgotOverlay = document.getElementById("forgotOverlay");
+        const openForgotBtn = document.getElementById("openForgotBtn");
+        const closeForgotBtn = document.getElementById("closeForgotBtn");
+        const forgotError = document.getElementById("forgotError");
+        const forgotSuccess = document.getElementById("forgotSuccess");
+        const forgotDesc = document.getElementById("forgotDesc");
+        const step1Form = document.getElementById("forgotStep1");
+        const step2Form = document.getElementById("forgotStep2");
+        const step3Form = document.getElementById("forgotStep3");
+        const stepDots = [document.getElementById("stepDot1"), document.getElementById("stepDot2"), document.getElementById("stepDot3")];
+        const forgotEmailInput = document.getElementById("forgotEmail");
+        const forgotOtpInput = document.getElementById("forgotOtp");
+        const forgotNewPasswordInput = document.getElementById("forgotNewPassword");
+        const forgotConfirmPasswordInput = document.getElementById("forgotConfirmPassword");
+        const resendForgotOtpBtn = document.getElementById("resendForgotOtpBtn");
+        const forgotOtpHint = document.getElementById("forgotOtpHint");
+        let forgotEmail = "";
+        let forgotCountdown = null;
+        let forgotSecondsLeft = 0;
+
+        function getCsrfToken() {
+            const input = document.querySelector('input[name="csrf_token"]');
+            return input ? input.value : "";
+        }
+        function showForgotError(msg) {
+            if (!msg) { forgotError.style.display = "none"; forgotError.textContent = ""; return; }
+            forgotError.textContent = msg; forgotError.style.display = "block";
+            forgotSuccess.style.display = "none";
+        }
+        function showForgotSuccess(msg) {
+            if (!msg) { forgotSuccess.style.display = "none"; forgotSuccess.textContent = ""; return; }
+            forgotSuccess.textContent = msg; forgotSuccess.style.display = "block";
+            forgotError.style.display = "none";
+        }
+        function showStep(n) {
+            step1Form.style.display = n === 1 ? "block" : "none";
+            step2Form.style.display = n === 2 ? "block" : "none";
+            step3Form.style.display = n === 3 ? "block" : "none";
+            stepDots.forEach((d, i) => d.classList.toggle("active", i < n));
+            if (n === 1) forgotDesc.textContent = "Masukkan email akun kamu, kami kirim kode OTP untuk reset password.";
+            if (n === 2) forgotDesc.textContent = "Masukkan 6 digit kode OTP yang dikirim ke " + forgotEmail;
+            if (n === 3) forgotDesc.textContent = "Buat password baru untuk akun " + forgotEmail;
+        }
+        function openForgot() {
+            forgotModal.style.display = "block";
+            forgotOverlay.style.display = "block";
+            showForgotError(""); showForgotSuccess("");
+            showStep(1);
+            setTimeout(() => forgotEmailInput.focus(), 100);
+        }
+        function closeForgot() {
+            forgotModal.style.display = "none";
+            forgotOverlay.style.display = "none";
+            if (forgotCountdown) { clearInterval(forgotCountdown); forgotCountdown = null; }
+            resendForgotOtpBtn.disabled = false;
+            resendForgotOtpBtn.textContent = "Kirim OTP";
+        }
+        function startForgotCountdown() {
+            if (forgotCountdown) clearInterval(forgotCountdown);
+            forgotSecondsLeft = 60;
+            resendForgotOtpBtn.disabled = true;
+            resendForgotOtpBtn.textContent = "Kirim ulang (" + forgotSecondsLeft + "s)";
+            forgotCountdown = setInterval(() => {
+                forgotSecondsLeft -= 1;
+                if (forgotSecondsLeft <= 0) {
+                    clearInterval(forgotCountdown); forgotCountdown = null;
+                    resendForgotOtpBtn.disabled = false;
+                    resendForgotOtpBtn.textContent = "Kirim Ulang OTP";
+                    forgotOtpHint.textContent = "Kode baru bisa diminta lagi.";
+                    return;
+                }
+                resendForgotOtpBtn.textContent = "Kirim ulang (" + forgotSecondsLeft + "s)";
+            }, 1000);
+        }
+        async function forgotApi(url, body) {
+            const res = await fetch(url, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "X-CSRF-Token": getCsrfToken() },
+                credentials: "same-origin",
+                body: JSON.stringify(body)
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || data.message || "Gagal memproses permintaan.");
+            if (data.success === false) throw new Error(data.error || data.message || "Gagal memproses permintaan.");
+            return data;
+        }
+
+        openForgotBtn.addEventListener("click", openForgot);
+        closeForgotBtn.addEventListener("click", closeForgot);
+        forgotOverlay.addEventListener("click", closeForgot);
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape" && forgotModal.style.display === "block") closeForgot(); });
+
+        step1Form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            showForgotError("");
+            const email = forgotEmailInput.value.trim().toLowerCase();
+            if (!email || !email.includes("@")) { showForgotError("Format email tidak valid."); return; }
+            const btn = document.getElementById("forgotStep1Btn");
+            btn.disabled = true; btn.textContent = "Mengirim...";
+            try {
+                const data = await forgotApi("/api/auth/forgot-password-request", { email });
+                forgotEmail = email;
+                showForgotSuccess(data.message || "Kode OTP sudah dikirim ke email kamu.");
+                showStep(2);
+                startForgotCountdown();
+                setTimeout(() => forgotOtpInput.focus(), 100);
+            } catch (err) { showForgotError(err.message); }
+            finally { btn.disabled = false; btn.textContent = "Kirim OTP"; }
+        });
+
+        resendForgotOtpBtn.addEventListener("click", async () => {
+            if (resendForgotOtpBtn.disabled || !forgotEmail) return;
+            showForgotError("");
+            resendForgotOtpBtn.disabled = true; resendForgotOtpBtn.textContent = "Mengirim...";
+            try {
+                const data = await forgotApi("/api/auth/forgot-password-request", { email: forgotEmail });
+                showForgotSuccess(data.message || "Kode OTP baru sudah dikirim.");
+                startForgotCountdown();
+            } catch (err) {
+                showForgotError(err.message);
+                resendForgotOtpBtn.disabled = false; resendForgotOtpBtn.textContent = "Kirim OTP";
+            }
+        });
+
+        step2Form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            showForgotError("");
+            const otp = forgotOtpInput.value.trim();
+            if (!/^\d{6}$/.test(otp)) { showForgotError("Kode OTP harus 6 digit angka."); return; }
+            const btn = document.getElementById("forgotStep2Btn");
+            btn.disabled = true; btn.textContent = "Memverifikasi...";
+            try {
+                const data = await forgotApi("/api/auth/forgot-password-verify", { email: forgotEmail, otp });
+                showForgotSuccess(data.message || "OTP benar, silakan buat password baru.");
+                showStep(3);
+                setTimeout(() => forgotNewPasswordInput.focus(), 100);
+            } catch (err) { showForgotError(err.message); }
+            finally { btn.disabled = false; btn.textContent = "Verifikasi OTP"; }
+        });
+
+        step3Form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            showForgotError("");
+            const newPassword = forgotNewPasswordInput.value;
+            const confirmPassword = forgotConfirmPasswordInput.value;
+            const otp = forgotOtpInput.value.trim();
+            if (newPassword.length < 8) { showForgotError("Password baru minimal 8 karakter."); return; }
+            if (!/[A-Za-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) { showForgotError("Password baru harus ada huruf dan angka."); return; }
+            if (newPassword !== confirmPassword) { showForgotError("Konfirmasi password baru tidak cocok."); return; }
+            const btn = document.getElementById("forgotStep3Btn");
+            btn.disabled = true; btn.textContent = "Mereset...";
+            try {
+                const data = await forgotApi("/api/auth/forgot-password-reset", { email: forgotEmail, otp, new_password: newPassword, confirm_password: confirmPassword });
+                showForgotSuccess(data.message || "Password berhasil direset. Silakan login dengan password baru.");
+                setTimeout(() => { closeForgot(); window.location.reload(); }, 1500);
+            } catch (err) { showForgotError(err.message); }
+            finally { btn.disabled = false; btn.textContent = "Reset Password"; }
+        });
+
+        document.getElementById("backToEmailBtn").addEventListener("click", () => { showStep(1); showForgotError(""); });
+        forgotOtpInput.addEventListener("input", () => {
+            forgotOtpInput.value = forgotOtpInput.value.replace(/[^0-9]/g, "").slice(0, 6);
         });
     </script>
 </body>
