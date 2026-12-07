@@ -18,7 +18,6 @@ const settingsButton = document.getElementById("settingsButton");
 const settingsModal = document.getElementById("settingsModal");
 const settingsOverlay = document.getElementById("settingsOverlay");
 const closeSettingsButton = document.getElementById("closeSettingsButton");
-const changePasswordButton = document.getElementById("changePasswordButton");
 const openDeleteAccountButton = document.getElementById("openDeleteAccountButton");
 const deleteAccountModal = document.getElementById("deleteAccountModal");
 const deleteAccountOverlay = document.getElementById("deleteAccountOverlay");
@@ -36,7 +35,7 @@ const settingsUsername = document.getElementById("settingsUsername");
 const settingsUserEmail = document.getElementById("settingsUserEmail");
 const settingsUserAvatar = document.getElementById("settingsUserAvatar");
 
-const API = { chat: "/api/chat", status: "/api/status", me: "/api/me", logout: "/logout", conversations: "/api/conversations", requestDeleteOtp: "/api/account/request-delete-otp", deleteAccount: "/api/account/delete", changePassword: "/api/account/change-password" };
+const API = { chat: "/api/chat", status: "/api/status", me: "/api/me", logout: "/logout", conversations: "/api/conversations", requestDeleteOtp: "/api/account/request-delete-otp", deleteAccount: "/api/account/delete" };
 const STORAGE_PREFIX = "april_gpt_current_conversation_user_";
 const MAX_MESSAGE_LENGTH = 8000;
 const MUTATING_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
@@ -554,7 +553,7 @@ function resetDeleteAccountForm() {
 
 function openSettings() {
     if (!settingsModal) return;
-    clearAwayTimer(); // FIX: matiin auto logout pas buka pengaturan
+    clearAwayTimer();
     if (currentUser) updateUserInterface(currentUser);
     settingsModal.style.display = "flex";
     if (settingsOverlay) settingsOverlay.style.display = "block";
@@ -571,7 +570,7 @@ function closeSettings() {
 function openDeleteAccount() {
     closeSettings();
     resetDeleteAccountForm();
-    clearAwayTimer(); // FIX: matiin auto logout pas buka modal hapus akun, biar bisa copy OTP dari email
+    clearAwayTimer();
     if (!deleteAccountModal) return;
     deleteAccountModal.style.display = "flex";
     if (deleteAccountOverlay) deleteAccountOverlay.style.display = "block";
@@ -651,26 +650,6 @@ async function handleDeleteAccount(event) {
     }
 }
 
-async function handleChangePassword() {
-    const currentPassword = prompt("Masukkan password lama Anda:");
-    if (currentPassword === null) return;
-    if (!currentPassword) { alert("Password lama wajib diisi."); return; }
-    const newPassword = prompt("Masukkan password baru (min 8 karakter, harus ada huruf + angka):");
-    if (newPassword === null) return;
-    if (!newPassword) { alert("Password baru wajib diisi."); return; }
-    const confirmPassword = prompt("Ulangi password baru:");
-    if (confirmPassword === null) return;
-    if (newPassword !== confirmPassword) { alert("Konfirmasi password baru tidak cocok."); return; }
-    try {
-        const data = await apiRequest(API.changePassword, { method: "POST", body: JSON.stringify({ current_password: currentPassword, new_password: newPassword, confirm_password: confirmPassword }) });
-        alert(data.message || "Password berhasil diubah.");
-        closeSettings();
-    } catch (error) {
-        console.error("CHANGE PASSWORD ERROR:", error);
-        alert("Gagal ubah password: " + error.message);
-    }
-}
-
 function initializeSettings() {
     if (settingsButton) settingsButton.addEventListener("click", openSettings);
     if (closeSettingsButton) closeSettingsButton.addEventListener("click", closeSettings);
@@ -681,7 +660,6 @@ function initializeSettings() {
     if (deleteAccountOverlay) deleteAccountOverlay.addEventListener("click", closeDeleteAccount);
     if (requestDeleteOtpButton) requestDeleteOtpButton.addEventListener("click", requestDeleteOtp);
     if (deleteAccountForm) deleteAccountForm.addEventListener("submit", handleDeleteAccount);
-    if (changePasswordButton) changePasswordButton.addEventListener("click", handleChangePassword);
     if (deleteConfirmInput) deleteConfirmInput.addEventListener("input", validateDeleteAccountForm);
     if (deletePasswordInput) deletePasswordInput.addEventListener("input", validateDeleteAccountForm);
     if (deleteOtpInput) {
