@@ -145,7 +145,6 @@ def save_otp(email, otp_code, purpose):
         connection.close()
 
 def verify_otp_code(email, otp_input, purpose):
-    # FIX: balikin dict, bukan Row, biar aman setelah connection.close()
     connection = get_db_connection()
     try:
         row = connection.execute(
@@ -486,10 +485,17 @@ def get_db_connection():
 def generate_id():
     return str(uuid.uuid4())
 
+# FIX UTAMA: csrf_token yang bisa dipakai 2 cara
+# {{ csrf_token }} -> jadi string
+# {{ csrf_token() }} -> juga jadi string, tidak error lagi di index.html lama
+class _CsrfToken(str):
+    def __call__(self):
+        return str(self)
+
 def generate_csrf_token():
     if not session.get("_csrf_token"):
         session["_csrf_token"] = secrets.token_urlsafe(32)
-    return session["_csrf_token"]
+    return _CsrfToken(session["_csrf_token"])
 
 @app.context_processor
 def inject_template_helpers():
@@ -539,7 +545,6 @@ def login_required(function):
     return wrapper
 
 def get_current_user():
-    # FIX: balikin dict, bukan Row
     user_id = session.get("user_id")
     if not user_id:
         return None
@@ -896,7 +901,6 @@ def prepare_history(history):
     return contents
 
 def get_conversation_record(conversation_id, user_id):
-    # FIX: balikin dict
     connection = get_db_connection()
     try:
         row = connection.execute("SELECT id, user_id, title, created_at, updated_at FROM conversations WHERE id = ? AND user_id = ?", (conversation_id, user_id)).fetchone()
