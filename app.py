@@ -33,6 +33,8 @@ _IS_HTTPS = os.getenv("FLASK_HTTPS", "").lower() == "true"
 app.config["SESSION_COOKIE_SECURE"] = _IS_HTTPS
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(minutes=30)
 app.config["IDLE_TIMEOUT_SECONDS"] = 60
+# FIX: idle lebih longgar buat urus akun, karena user pasti pindah tab buka email buat copy OTP
+app.config["ACCOUNT_IDLE_TIMEOUT_SECONDS"] = 10 * 60
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
 
 @app.after_request
@@ -505,14 +507,21 @@ def inject_template_helpers():
 def csrf_protection_and_idle():
     session.permanent = True
     idle_exempt = ["/login", "/verify-login-otp", "/resend-login-otp", "/register", "/verify-otp", "/resend-otp", "/api/status", "/logout"]
+    # FIX UTAMA: idle beda buat urus akun vs chat biasa
+    # Chat biasa = 60 detik, Urus akun (hapus akun / ganti password) = 10 menit
+    # karena user pasti pindah tab buka email buat copy OTP hapus akun
     if session.get("user_id") and request.path not in idle_exempt and not request.path.startswith("/static"):
         now = time.time()
         last = session.get("last_activity", now)
-        if now - last > app.config.get("IDLE_TIMEOUT_SECONDS", 60):
+        if request.path.startswith("/api/account/"):
+            idle_timeout = app.config.get("ACCOUNT_IDLE_TIMEOUT_SECONDS", 600)
+        else:
+            idle_timeout = app.config.get("IDLE_TIMEOUT_SECONDS", 60)
+        if now - last > idle_timeout:
             session.clear()
-            print("AUTO LOGOUT IDLE 1 MENIT")
+            print(f"AUTO LOGOUT IDLE {idle_timeout} DETIK - {request.path}")
             if request.path.startswith("/api/"):
-                return jsonify({"success": False, "error": "Sesi berakhir karena tidak aktif 1 menit. Silakan login kembali.", "login_required": True}), 401
+                return jsonify({"success": False, "error": "Sesi berakhir karena tidak aktif. Silakan login kembali.", "login_required": True}), 401
             return redirect(url_for("login"))
         session["last_activity"] = now
     if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
