@@ -919,8 +919,9 @@ def forgot_password_request():
             user = conn.execute("SELECT id, email FROM users WHERE email = ?", (email,)).fetchone()
         finally:
             conn.close()
+        # FIX: Email tidak terdaftar / sudah dihapus -> JANGAN lanjut ke OTP, tetap di Step 1
         if not user:
-            return jsonify({"success": True, "message": "Jika email terdaftar, kode OTP sudah dikirim."}), 200
+            return jsonify({"success": False, "error": "Email tidak terdaftar / tidak ditemukan. Periksa lagi email kamu atau daftar akun baru."}), 404
         if _check_otp_request_rate_limit(email):
             return jsonify({"success": False, "error": "Terlalu banyak permintaan OTP. Coba lagi 1 jam lagi."}), 429
         otp = generate_otp()
@@ -1358,7 +1359,7 @@ if __name__ == "__main__":
     print("LOGOUT         : ENABLED - Tanpa OTP + Email Alert")
     print("LOGIN EMAIL    : ENABLED - Jam WIB Saja + HTML Table Rata + Lokasi Real-Time")
     print("REGISTER EMAIL : ENABLED - Akun Berhasil Dibuat")
-    print("FORGOT PASSWORD: ENABLED - OTP via Email di Login")
+    print("FORGOT PASSWORD: ENABLED - OTP via Email di Login - Cek Email Terdaftar Dulu")
     print("CHANGE PASSWORD DI AKUN: REMOVED - Pakai Lupa Password di Login")
     print("Powered by. MR ONE")
     print("DEBUG MODE     :", "ENABLED - JANGAN DI PRODUCTION" if _debug else "DISABLED - AMAN")
