@@ -204,10 +204,6 @@ def send_otp_email(to_email, otp_code, purpose="register"):
             msg["Subject"] = "Kode OTP Hapus Akun April GPT"
             title = "Kode OTP Hapus Akun"
             note = "Seseorang meminta penghapusan akun April GPT kamu. Jika ini bukan kamu, abaikan email ini dan JANGAN bagikan kode ini ke siapapun."
-        elif purpose == "change_password":
-            msg["Subject"] = "Kode OTP Ganti Password April GPT"
-            title = "Kode OTP Ganti Password"
-            note = "Seseorang meminta ganti password akun April GPT kamu."
         elif purpose == "forgot_password":
             msg["Subject"] = "Kode OTP Reset Password April GPT"
             title = "Kode OTP Reset Password"
@@ -246,6 +242,75 @@ Developer
         print("SEND OTP ERROR:", e)
         traceback.print_exc()
         return False, str(e)
+
+def send_security_alert_email(to_email, username, action_title, action_desc):
+    if not Config.SMTP_USER or not Config.SMTP_PASS:
+        print("SMTP NOT CONFIGURED: skip security alert")
+        return False
+    try:
+        now_wib = datetime.now(ZoneInfo("Asia/Jakarta"))
+        event_time = now_wib.strftime("%d %B %Y, %H:%M WIB")
+        try:
+            ip = get_client_ip()
+        except Exception:
+            ip = "Tidak diketahui"
+        location, isp, tz = get_location_details(ip)
+        msg = MIMEMultipart("alternative")
+        msg["From"] = Config.SMTP_FROM
+        msg["To"] = to_email
+        msg["Subject"] = f"{action_title} - April GPT - {location}"
+        plain_body = f"""
+Halo {username},
+
+{action_desc}
+
+Email       : {to_email}
+Username    : {username}
+Waktu       : {event_time}
+IP Address  : {ip}
+Lokasi      : {location}
+ISP         : {isp}
+Timezone    : {tz}
+
+Jika ini memang kamu, abaikan email ini.
+Jika ini BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di halaman Login.
+
+Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.
+
+Jekson Kambu
+Developer
+"""
+        html_body = f"""
+<html><body style="font-family: Arial, sans-serif; color: #111111;">
+<p>Halo <b>{username}</b>,</p>
+<p>{action_desc}</p>
+<table cellpadding="0" cellspacing="0" style="border-collapse: collapse; font-size: 14px;">
+<tr><td style="padding: 3px 0; width: 120px;">Email</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{to_email}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">Username</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{username}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">Waktu</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{event_time}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">IP Address</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{ip}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">Lokasi</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{location}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">ISP</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{isp}</td></tr>
+<tr><td style="padding: 3px 0; width: 120px;">Timezone</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{tz}</td></tr>
+</table>
+<p>Jika ini memang kamu, abaikan email ini.<br>Jika ini BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di halaman Login.</p>
+<p>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.</p>
+<p style="margin:0; line-height:1.4;">Jekson Kambu<br>Developer</p>
+</body></html>
+"""
+        msg.attach(MIMEText(plain_body, "plain"))
+        msg.attach(MIMEText(html_body, "html"))
+        server = smtplib.SMTP(Config.SMTP_HOST, Config.SMTP_PORT, timeout=20)
+        server.starttls()
+        server.login(Config.SMTP_USER, Config.SMTP_PASS)
+        server.send_message(msg)
+        server.quit()
+        print(f"SECURITY ALERT [{action_title}] SENT TO {to_email} - {location} - {event_time}")
+        return True
+    except Exception as e:
+        print("SEND SECURITY ALERT ERROR:", e)
+        traceback.print_exc()
+        return False
 
 def send_register_success_email(to_email, username):
     if not Config.SMTP_USER or not Config.SMTP_PASS:
@@ -342,7 +407,7 @@ ISP         : {isp}
 Timezone    : {tz}
 
 Jika lokasi di atas memang kamu (misal Manado, North Sulawesi), abaikan email ini.
-Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu.
+Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di halaman Login.
 
 Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.
 
@@ -362,7 +427,7 @@ Developer
 <tr><td style="padding: 3px 0; width: 120px;">ISP</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{isp}</td></tr>
 <tr><td style="padding: 3px 0; width: 120px;">Timezone</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{tz}</td></tr>
 </table>
-<p>Jika lokasi di atas memang kamu (misal Manado, North Sulawesi), abaikan email ini.<br>Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu.</p>
+<p>Jika lokasi di atas memang kamu (misal Manado, North Sulawesi), abaikan email ini.<br>Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di halaman Login.</p>
 <p>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.</p>
 <p style="margin:0; line-height:1.4;">Jekson Kambu<br>Developer</p>
 </body></html>
@@ -506,7 +571,7 @@ def inject_template_helpers():
 @app.before_request
 def csrf_protection_and_idle():
     session.permanent = True
-    idle_exempt = ["/login", "/verify-login-otp", "/resend-login-otp", "/register", "/verify-otp", "/resend-otp", "/api/status", "/logout", "/api/auth/forgot-password-request", "/api/auth/forgot-password-verify", "/api/auth/forgot-password-reset"]
+    idle_exempt = ["/login", "/verify-login-otp", "/resend-login-otp", "/register", "/verify-otp", "/resend-otp", "/api/status", "/logout", "/api/auth/forgot-password-request", "/api/auth/forgot-password-verify", "/api/auth/forgot-password-reset", "/api/account/request-delete-otp"]
     if session.get("user_id") and request.path not in idle_exempt and not request.path.startswith("/static"):
         now = time.time()
         last = session.get("last_activity", now)
@@ -596,6 +661,22 @@ def validate_password(password):
     if not re.search(r"[A-Za-z]", password) or not re.search(r"[0-9]", password):
         return None, "Password harus mengandung huruf dan angka."
     return password, None
+
+def _verify_otp_or_error(email, otp_input, purpose):
+    if not otp_input or len(otp_input) != 6 or not otp_input.isdigit():
+        return "Kode OTP tidak valid.", None
+    status, row = verify_otp_code(email, otp_input, purpose)
+    if status == "not_found":
+        return "Kode OTP salah atau sudah dipakai. Klik Kirim OTP lagi.", None
+    if status == "expired":
+        return "Kode OTP sudah kedaluwarsa. Klik Kirim OTP lagi.", None
+    if status == "locked":
+        return "Terlalu banyak percobaan salah. Kode OTP hangus, klik Kirim OTP lagi.", None
+    if status == "wrong":
+        return "Kode OTP salah. Periksa kembali kode di email kamu.", None
+    if status != "ok":
+        return "Verifikasi OTP gagal.", None
+    return None, row
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
@@ -911,9 +992,17 @@ def forgot_password_reset():
 @app.route("/logout", methods=["POST"])
 @login_required
 def logout():
+    # Logout TANPA OTP, tapi kirim email notifikasi keamanan
+    user = get_current_user()
     username = session.get("username", "Unknown")
-    session.clear()
+    email = user.get("email") if user else None
+    if email and username:
+        try:
+            send_security_alert_email(email, username, "Logout Berhasil", "Kamu baru saja logout dari akun April GPT kamu. Sesi kamu sudah berakhir.")
+        except Exception:
+            pass
     print(f"LOGOUT: {username}")
+    session.clear()
     return redirect(url_for("login"))
 
 @app.route("/", methods=["GET"])
@@ -1196,20 +1285,17 @@ def delete_account():
             if not user["email"]:
                 return jsonify({"success": False, "error": "Email akun tidak ditemukan."}), 400
             email = user["email"]
+            username = user["username"]
         finally:
             connection.close()
-        status, row = verify_otp_code(email, otp_input, "delete_account")
-        if status == "not_found":
-            return jsonify({"success": False, "error": "Kode OTP salah atau sudah dipakai. Klik Kirim OTP lagi."}), 400
-        if status == "expired":
-            return jsonify({"success": False, "error": "Kode OTP sudah kedaluwarsa. Klik Kirim OTP lagi."}), 400
-        if status == "locked":
-            return jsonify({"success": False, "error": "Terlalu banyak percobaan salah. Kode OTP hangus, klik Kirim OTP lagi."}), 400
-        if status == "wrong":
-            return jsonify({"success": False, "error": "Kode OTP salah. Periksa kembali kode di email kamu."}), 400
-        if status != "ok":
-            return jsonify({"success": False, "error": "Verifikasi OTP gagal."}), 400
+        err_msg, row = _verify_otp_or_error(email, otp_input, "delete_account")
+        if err_msg:
+            return jsonify({"success": False, "error": err_msg}), 400
         mark_otp_used(row["id"])
+        try:
+            send_security_alert_email(email, username, "Akun Dihapus Permanen", "Akun April GPT kamu baru saja dihapus permanen beserta semua percakapan. Jika ini bukan kamu, akun sudah tidak bisa dikembalikan.")
+        except Exception:
+            pass
         delete_all_user_data(user_id)
         print(f"ACCOUNT DELETED PERMANENT: {username} / {email} - Powered by. MR ONE")
         session.clear()
@@ -1218,46 +1304,6 @@ def delete_account():
         print("DELETE ACCOUNT ERROR:", error)
         traceback.print_exc()
         return jsonify({"success": False, "error": "Gagal menghapus akun. Silakan coba kembali."}), 500
-
-@app.route("/api/account/change-password", methods=["POST"])
-@login_required
-def change_password():
-    user_id = session.get("user_id")
-    try:
-        data = request.get_json(silent=True)
-        if not isinstance(data, dict):
-            return jsonify({"success": False, "error": "Data request tidak valid."}), 400
-        current_password = str(data.get("current_password", ""))
-        new_password = str(data.get("new_password", ""))
-        confirm_password = str(data.get("confirm_password", ""))
-        if not current_password or not new_password:
-            return jsonify({"success": False, "error": "Password lama dan password baru wajib diisi."}), 400
-        if new_password != confirm_password:
-            return jsonify({"success": False, "error": "Konfirmasi password baru tidak cocok."}), 400
-        new_password, password_error = validate_password(new_password)
-        if password_error:
-            return jsonify({"success": False, "error": password_error}), 400
-        connection = get_db_connection()
-        try:
-            user = connection.execute("SELECT id, password FROM users WHERE id = ?", (user_id,)).fetchone()
-            if not user:
-                return jsonify({"success": False, "error": "Akun tidak ditemukan."}), 404
-            if not check_password_hash(user["password"], current_password):
-                return jsonify({"success": False, "error": "Password lama salah."}), 403
-            if check_password_hash(user["password"], new_password):
-                return jsonify({"success": False, "error": "Password baru tidak boleh sama dengan password lama."}), 400
-            connection.execute("UPDATE users SET password = ? WHERE id = ?", (generate_password_hash(new_password), user_id))
-            connection.commit()
-            return jsonify({"success": True, "message": "Password berhasil diubah. Silakan login ulang dengan password baru."}), 200
-        except Exception:
-            connection.rollback()
-            raise
-        finally:
-            connection.close()
-    except Exception as error:
-        print("CHANGE PASSWORD ERROR:", error)
-        traceback.print_exc()
-        return jsonify({"success": False, "error": "Gagal mengubah password."}), 500
 
 @app.errorhandler(400)
 def bad_request(error):
@@ -1308,10 +1354,12 @@ if __name__ == "__main__":
     print("SECURITY HEADERS: ENABLED")
     print("USERNAME       : CASE-SENSITIVE")
     print("SESSION        : 30 MENIT + IDLE 1 MENIT AUTO LOGOUT")
-    print("DELETE ACCOUNT : ENABLED - Opsi B (HAPUS + Password + OTP + Projects)")
+    print("DELETE ACCOUNT : ENABLED - HAPUS + Password + OTP + Email Alert")
+    print("LOGOUT         : ENABLED - Tanpa OTP + Email Alert")
     print("LOGIN EMAIL    : ENABLED - Jam WIB Saja + HTML Table Rata + Lokasi Real-Time")
     print("REGISTER EMAIL : ENABLED - Akun Berhasil Dibuat")
-    print("FORGOT PASSWORD: ENABLED - OTP via Email")
+    print("FORGOT PASSWORD: ENABLED - OTP via Email di Login")
+    print("CHANGE PASSWORD DI AKUN: REMOVED - Pakai Lupa Password di Login")
     print("Powered by. MR ONE")
     print("DEBUG MODE     :", "ENABLED - JANGAN DI PRODUCTION" if _debug else "DISABLED - AMAN")
     print("=" * 60)
