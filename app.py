@@ -12,68 +12,26 @@ from datetime import datetime, timedelta
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from collections import defaultdict, deque
-
 from functools import wraps
-
-from flask import (
-    Flask,
-    render_template,
-    request,
-    jsonify,
-    redirect,
-    url_for,
-    session
-)
-
-from werkzeug.security import (
-    generate_password_hash,
-    check_password_hash
-)
-
+from flask import Flask, render_template, request, jsonify, redirect, url_for, session
+from werkzeug.security import generate_password_hash, check_password_hash
 from google import genai
 from google.genai import types
-
 from config import Config
 from database.db_manager import DATABASE_PATH, init_db
 
-# =========================================================
-# APRIL GPT - SECURED VERSION
-# Authentication + Email OTP Register & Login (Hashed OTP)
-# Case-Sensitive Login
-# CSRF Protection + Security Headers
-# Rate Limit OTP Anti Brute-Force
-# Gemini AI Integration
-# SQLite Conversation History
-# User Conversation Ownership
-# =========================================================
-
-# =========================================================
-# 1. FLASK APPLICATION CONFIGURATION - SECURED
-# =========================================================
-
 app = Flask(__name__)
-
 app.config.from_object(Config)
-
-# FIX KRITIS: SECRET_KEY wajib dari .env, tidak ada fallback
 _SECRET_KEY = os.getenv("SECRET_KEY") or getattr(Config, "SECRET_KEY", None)
 if not _SECRET_KEY or _SECRET_KEY == "april-gpt-change-this-secret-key":
     raise RuntimeError("SECRET_KEY belum di-set di .env. Buat SECRET_KEY random yang panjang!")
 app.config["SECRET_KEY"] = _SECRET_KEY
-
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
-# Di PythonAnywhere HTTPS wajib True, di lokal False
 _IS_HTTPS = os.getenv("FLASK_HTTPS", "").lower() == "true"
 app.config["SESSION_COOKIE_SECURE"] = _IS_HTTPS
-
-# FIX: Session 7 hari -> 12 jam saja
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=12)
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
-
-# =========================================================
-# 1b. SECURITY HEADERS - ANTI CLICKJACKING / XSS
-# =========================================================
 
 @app.after_request
 def set_security_headers(response):
@@ -84,13 +42,8 @@ def set_security_headers(response):
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     if _IS_HTTPS:
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
-    # CSP longgar untuk CDN FontAwesome / Marked, tapi tetap blokir yang aneh
     response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://fonts.googleapis.com; font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'"
     return response
-
-# =========================================================
-# 2. APPLICATION CONSTANTS
-# =========================================================
 
 MAX_MESSAGE_LENGTH = 8000
 MAX_HISTORY_MESSAGES = 12
@@ -101,16 +54,12 @@ MIN_USERNAME_LENGTH = 3
 MAX_USERNAME_LENGTH = 30
 MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_LENGTH = 128
-
-# Rate Limit OTP
-MAX_OTP_ATTEMPTS = 5  # Max 5x salah, OTP hangus
-MAX_LOGIN_ATTEMPTS = 10  # Max 10x login gagal per IP per 15 menit
+MAX_OTP_ATTEMPTS = 5
+MAX_LOGIN_ATTEMPTS = 10
 LOGIN_WINDOW_SECONDS = 15 * 60
-MAX_OTP_REQUESTS_PER_HOUR = 5  # Max 5x minta OTP per email per jam
-
-# Rate limit sederhana di memori (tanpa library tambahan)
-_login_attempts = defaultdict(deque)  # IP -> deque[timestamp]
-_otp_requests = defaultdict(deque)  # email -> deque[timestamp]
+MAX_OTP_REQUESTS_PER_HOUR = 5
+_login_attempts = defaultdict(deque)
+_otp_requests = defaultdict(deque)
 
 def _is_rate_limited(store, key, max_count, window_seconds):
     now = time.time()
@@ -129,17 +78,11 @@ def _check_login_rate_limit():
 def _check_otp_request_rate_limit(email):
     return _is_rate_limited(_otp_requests, email.lower(), MAX_OTP_REQUESTS_PER_HOUR, 3600)
 
-# =========================================================
-# 3. OTP / EMAIL HELPERS - SESUAI .env
-# SMTP_USER=komunitassiberpapua@gmail.com
-# =========================================================
-
 def generate_otp():
     length = getattr(Config, "OTP_LENGTH", 6)
     return "".join([str(secrets.choice("0123456789")) for _ in range(length)])
 
 def save_otp(email, otp_code, purpose):
-    """Simpan OTP dalam bentuk HASH, bukan plain text"""
     expires = datetime.now() + timedelta(minutes=getattr(Config, "OTP_EXPIRE_MINUTES", 5))
     hashed = generate_password_hash(otp_code)
     connection = get_db_connection()
@@ -155,10 +98,6 @@ def save_otp(email, otp_code, purpose):
         connection.close()
 
 def verify_otp_code(email, otp_input, purpose):
-    """
-    Cek OTP yang di-hash. Return: (status, row_or_error)
-    status: ok / wrong / expired / locked / not_found
-    """
     connection = get_db_connection()
     try:
         row = connection.execute(
@@ -167,7 +106,6 @@ def verify_otp_code(email, otp_input, purpose):
         ).fetchone()
         if not row:
             return "not_found", None
-        # Cek expired
         try:
             expires = datetime.strptime(row["expires_at"], "%Y-%m-%d %H:%M:%S")
         except Exception:
@@ -176,17 +114,14 @@ def verify_otp_code(email, otp_input, purpose):
             connection.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row["id"],))
             connection.commit()
             return "expired", row
-        # Cek attempts
         attempts = row["attempts"] if "attempts" in row.keys() else 0
         if attempts >= MAX_OTP_ATTEMPTS:
             connection.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row["id"],))
             connection.commit()
             return "locked", row
-        # Cek hash
         if not check_password_hash(row["otp_code"], otp_input):
             connection.execute("UPDATE otp_codes SET attempts = attempts + 1 WHERE id = ?", (row["id"],))
             connection.commit()
-            # Kalau sudah 5x salah, hanguskan
             if attempts + 1 >= MAX_OTP_ATTEMPTS:
                 connection.execute("UPDATE otp_codes SET used = 1 WHERE id = ?", (row["id"],))
                 connection.commit()
@@ -205,25 +140,29 @@ def mark_otp_used(otp_id):
         connection.close()
 
 def send_otp_email(to_email, otp_code, purpose="register"):
-    """Kirim OTP via Gmail SMTP dari Config / .env"""
     if not Config.SMTP_USER or not Config.SMTP_PASS:
         print("SMTP NOT CONFIGURED: SMTP_USER / SMTP_PASS kosong di .env")
         return False, "SMTP belum dikonfigurasi di .env"
-
     try:
         msg = MIMEMultipart()
         msg["From"] = Config.SMTP_FROM
         msg["To"] = to_email
-
         if purpose == "login":
             msg["Subject"] = "Kode OTP Login April GPT"
             title = "Kode OTP Login"
             note = "Seseorang mencoba login ke akun April GPT kamu."
+        elif purpose == "delete_account":
+            msg["Subject"] = "Kode OTP Hapus Akun April GPT"
+            title = "Kode OTP Hapus Akun"
+            note = "Seseorang meminta penghapusan akun April GPT kamu. Jika ini bukan kamu, abaikan email ini dan JANGAN bagikan kode ini ke siapapun."
+        elif purpose == "change_password":
+            msg["Subject"] = "Kode OTP Ganti Password April GPT"
+            title = "Kode OTP Ganti Password"
+            note = "Seseorang meminta ganti password akun April GPT kamu."
         else:
             msg["Subject"] = "Kode OTP April GPT - Verifikasi Akun"
             title = "Kode OTP Verifikasi Akun"
             note = "Terima kasih sudah mendaftar di April GPT."
-
         body = f"""
 Halo,
 
@@ -240,18 +179,16 @@ Jika kamu salah memasukkan kode sebanyak 5 kali, kode akan hangus dan kamu harus
 Jika kamu tidak merasa melakukan ini, abaikan email ini.
 
 - April GPT
+Powered by. MR ONE
 """
         msg.attach(MIMEText(body, "plain"))
-
         server = smtplib.SMTP(Config.SMTP_HOST, Config.SMTP_PORT, timeout=20)
         server.starttls()
         server.login(Config.SMTP_USER, Config.SMTP_PASS)
         server.send_message(msg)
         server.quit()
-
-        print(f"OTP [{purpose}] SENT TO {to_email} VIA {Config.SMTP_USER}")
+        print(f"OTP [{purpose}] SENT TO {to_email}")
         return True, None
-
     except Exception as e:
         print("SEND OTP ERROR:", e)
         traceback.print_exc()
@@ -267,17 +204,12 @@ def validate_email(email):
         return None, "Email terlalu panjang."
     return email, None
 
-# =========================================================
-# 4. DATABASE INITIALIZATION
-# =========================================================
-
 def initialize_database():
     init_db()
     connection = sqlite3.connect(str(DATABASE_PATH), timeout=DATABASE_TIMEOUT)
     try:
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 30000")
-
         connection.execute("""
             CREATE TABLE IF NOT EXISTS users (
                 id TEXT PRIMARY KEY,
@@ -288,13 +220,11 @@ def initialize_database():
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
-
         cols = [c[1] for c in connection.execute("PRAGMA table_info(users)").fetchall()]
         if "email" not in cols:
             connection.execute("ALTER TABLE users ADD COLUMN email TEXT")
         if "email_verified" not in cols:
             connection.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0")
-
         connection.execute("""
             CREATE TABLE IF NOT EXISTS otp_codes (
                 id TEXT PRIMARY KEY,
@@ -307,23 +237,18 @@ def initialize_database():
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
-
-        # Migrasi untuk DB lama yang belum ada kolom attempts
         otp_cols = [c[1] for c in connection.execute("PRAGMA table_info(otp_codes)").fetchall()]
         if "attempts" not in otp_cols:
             connection.execute("ALTER TABLE otp_codes ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
-
         columns = connection.execute("PRAGMA table_info(conversations)").fetchall()
         column_names = [column[1] for column in columns]
         if "user_id" not in column_names:
             connection.execute("ALTER TABLE conversations ADD COLUMN user_id TEXT REFERENCES users(id)")
-
         connection.execute("CREATE INDEX IF NOT EXISTS idx_conversations_user_id ON conversations(user_id)")
         connection.execute("CREATE INDEX IF NOT EXISTS idx_users_username ON users(username)")
         connection.execute("CREATE INDEX IF NOT EXISTS idx_users_email ON users(email)")
         connection.execute("CREATE INDEX IF NOT EXISTS idx_messages_conversation_id ON messages(conversation_id)")
         connection.execute("CREATE INDEX IF NOT EXISTS idx_otp_email ON otp_codes(email)")
-
         connection.commit()
         print("\n" + "=" * 60)
         print("APRIL GPT DATABASE - SECURED")
@@ -331,13 +256,14 @@ def initialize_database():
         print("STATUS    : CONNECTED")
         print("DATABASE  :", DATABASE_PATH)
         print("AUTH      : ENABLED + EMAIL OTP (HASHED) REGISTER & LOGIN")
-        print("SMTP      :", Config.SMTP_USER)
+        print("SMTP      : CONFIGURED" if Config.SMTP_USER else "SMTP      : NOT CONFIGURED")
         print("OWNERSHIP : ENABLED")
         print("CSRF      : ENABLED")
         print("HEADERS   : ENABLED")
         print("OTP LIMIT : 5x SALAH = HANGUS")
         print("USERNAME  : CASE-SENSITIVE LOGIN")
         print("SESSION   : 12 JAM")
+        print("Powered by. MR ONE")
         print("=" * 60 + "\n")
     except Exception:
         connection.rollback()
@@ -352,10 +278,6 @@ except Exception as error:
     traceback.print_exc()
     raise
 
-# =========================================================
-# 5. DATABASE CONNECTION
-# =========================================================
-
 def get_db_connection():
     connection = sqlite3.connect(str(DATABASE_PATH), timeout=DATABASE_TIMEOUT)
     connection.row_factory = sqlite3.Row
@@ -363,16 +285,8 @@ def get_db_connection():
     connection.execute("PRAGMA busy_timeout = 30000")
     return connection
 
-# =========================================================
-# 6. ID GENERATOR
-# =========================================================
-
 def generate_id():
     return str(uuid.uuid4())
-
-# =========================================================
-# 7. CSRF TOKEN MANAGEMENT
-# =========================================================
 
 def generate_csrf_token():
     if not session.get("_csrf_token"):
@@ -402,10 +316,6 @@ def csrf_protection():
         return ("Permintaan ditolak karena token keamanan tidak valid. Silakan muat ulang halaman.", 403)
     return None
 
-# =========================================================
-# 8. AUTHENTICATION DECORATOR
-# =========================================================
-
 def login_required(function):
     @wraps(function)
     def wrapper(*args, **kwargs):
@@ -415,10 +325,6 @@ def login_required(function):
             return redirect(url_for("login"))
         return function(*args, **kwargs)
     return wrapper
-
-# =========================================================
-# 9. CURRENT USER
-# =========================================================
 
 def get_current_user():
     user_id = session.get("user_id")
@@ -430,10 +336,6 @@ def get_current_user():
         return user
     finally:
         connection.close()
-
-# =========================================================
-# 10. DATABASE CONNECTION CHECK
-# =========================================================
 
 def check_database_connection():
     connection = None
@@ -448,10 +350,6 @@ def check_database_connection():
         if connection:
             connection.close()
 
-# =========================================================
-# 11. USERNAME VALIDATION
-# =========================================================
-
 def validate_username(username):
     if not isinstance(username, str):
         return None, "Username tidak valid."
@@ -464,10 +362,6 @@ def validate_username(username):
         return None, "Username hanya boleh menggunakan huruf, angka, dan garis bawah."
     return username, None
 
-# =========================================================
-# 12. PASSWORD VALIDATION - DIPERKUAT
-# =========================================================
-
 def validate_password(password):
     if not isinstance(password, str):
         return None, "Password tidak valid."
@@ -475,14 +369,9 @@ def validate_password(password):
         return None, f"Password minimal {MIN_PASSWORD_LENGTH} karakter."
     if len(password) > MAX_PASSWORD_LENGTH:
         return None, "Password terlalu panjang."
-    # Wajib ada huruf + angka biar nggak gampang ditebak
     if not re.search(r"[A-Za-z]", password) or not re.search(r"[0-9]", password):
         return None, "Password harus mengandung huruf dan angka."
     return password, None
-
-# =========================================================
-# 13. REGISTER USER + KIRIM OTP
-# =========================================================
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
@@ -494,7 +383,6 @@ def register():
         email = request.form.get("email", "")
         password = request.form.get("password", "")
         confirm_password = request.form.get("confirm_password", "")
-
         username, username_error = validate_username(username)
         if username_error:
             error = username_error
@@ -508,17 +396,13 @@ def register():
                 error = password_error
         if not error and password != confirm_password:
             error = "Konfirmasi password tidak cocok."
-
-        # FIX: Anti spam OTP
         if not error and _check_otp_request_rate_limit(email):
             error = "Terlalu banyak permintaan OTP. Coba lagi 1 jam lagi."
-
         if not error:
             connection = get_db_connection()
             try:
                 existing_user = connection.execute("SELECT id FROM users WHERE username COLLATE BINARY = ?", (username,)).fetchone()
                 existing_email = connection.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
-                # FIX: Pesan disamarkan anti enumeration
                 if existing_user or existing_email:
                     error = "Username / Email sudah digunakan."
                 else:
@@ -543,10 +427,6 @@ def register():
             finally:
                 connection.close()
     return render_template("register.html", error=error)
-
-# =========================================================
-# 13b. VERIFY OTP REGISTER - HASHED + RATE LIMIT
-# =========================================================
 
 @app.route("/verify-otp", methods=["GET", "POST"])
 def verify_otp():
@@ -607,17 +487,12 @@ def resend_otp():
         return render_template("verify_otp.html", error=f"Gagal kirim ulang OTP: {err}", email=email)
     return render_template("verify_otp.html", error=None, email=email, success="Kode OTP baru sudah dikirim ke email kamu.")
 
-# =========================================================
-# 14. LOGIN USER — CASE SENSITIVE + OTP + RATE LIMIT
-# =========================================================
-
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if session.get("user_id"):
         return redirect(url_for("index"))
     error = None
     if request.method == "POST":
-        # FIX: Rate limit login per IP
         if _check_login_rate_limit():
             return render_template("login.html", error="Terlalu banyak percobaan login. Coba lagi 15 menit lagi.")
         username = request.form.get("username", "")
@@ -660,10 +535,6 @@ def login():
             finally:
                 connection.close()
     return render_template("login.html", error=error)
-
-# =========================================================
-# 14b. VERIFY LOGIN OTP - HASHED + RATE LIMIT
-# =========================================================
 
 @app.route("/verify-login-otp", methods=["GET", "POST"])
 def verify_login_otp():
@@ -722,10 +593,6 @@ def resend_login_otp():
         return render_template("verify_login_otp.html", error=f"Gagal kirim ulang OTP: {err}", email=email)
     return render_template("verify_login_otp.html", error=None, email=email, success="Kode OTP login baru sudah dikirim ke email kamu.")
 
-# =========================================================
-# 15. LOGOUT USER
-# =========================================================
-
 @app.route("/logout", methods=["POST"])
 @login_required
 def logout():
@@ -733,10 +600,6 @@ def logout():
     session.clear()
     print(f"LOGOUT: {username}")
     return redirect(url_for("login"))
-
-# =========================================================
-# 16. HOME PAGE
-# =========================================================
 
 @app.route("/", methods=["GET"])
 @login_required
@@ -747,10 +610,6 @@ def index():
         return redirect(url_for("login"))
     return render_template("index.html", current_user=dict(user))
 
-# =========================================================
-# 17. API CURRENT USER
-# =========================================================
-
 @app.route("/api/me", methods=["GET"])
 @login_required
 def current_user_api():
@@ -758,11 +617,7 @@ def current_user_api():
     if not user:
         session.clear()
         return jsonify({"success": False, "error": "Sesi pengguna tidak valid."}), 401
-    return jsonify({"success": True, "user": {"id": user["id"], "username": user["username"]}}), 200
-
-# =========================================================
-# 18. INITIALIZE GEMINI
-# =========================================================
+    return jsonify({"success": True, "user": {"id": user["id"], "username": user["username"], "email": user["email"]}}), 200
 
 client = None
 if Config.GEMINI_API_KEY:
@@ -773,6 +628,7 @@ if Config.GEMINI_API_KEY:
         print("=" * 55)
         print("STATUS :", "INITIALIZED")
         print("MODEL  :", Config.AI_MODEL)
+        print("Powered by. MR ONE")
         print("=" * 55 + "\n")
     except Exception as error:
         print("GEMINI INITIALIZATION ERROR:", error)
@@ -781,20 +637,11 @@ else:
     print("\nGEMINI API KEY NOT FOUND.")
     print("Periksa GEMINI_API_KEY pada file .env.\n")
 
-# =========================================================
-# 19. API STATUS - JANGAN BOCORKAN SMTP_USER
-# =========================================================
-
 @app.route("/api/status", methods=["GET"])
 def status():
     database_connected = check_database_connection()
     ai_connected = client is not None
-    # FIX: Jangan tampilkan smtp_user ke publik
     return jsonify({"success": True, "application": "April GPT", "ai_connected": ai_connected, "database_connected": database_connected, "model": Config.AI_MODEL, "status": "online" if ai_connected and database_connected else "offline"}), 200
-
-# =========================================================
-# 20. VALIDATE USER MESSAGE
-# =========================================================
 
 def validate_message(message):
     if not isinstance(message, str):
@@ -805,10 +652,6 @@ def validate_message(message):
     if len(message) > MAX_MESSAGE_LENGTH:
         return None, f"Pesan terlalu panjang. Maksimal {MAX_MESSAGE_LENGTH} karakter."
     return message, None
-
-# =========================================================
-# 21. PREPARE CHAT HISTORY
-# =========================================================
 
 def prepare_history(history):
     contents = []
@@ -831,20 +674,12 @@ def prepare_history(history):
         contents.append(types.Content(role=role, parts=[types.Part(text=content)]))
     return contents
 
-# =========================================================
-# 22. GET CONVERSATION RECORD
-# =========================================================
-
 def get_conversation_record(conversation_id, user_id):
     connection = get_db_connection()
     try:
         return connection.execute("SELECT id, user_id, title, created_at, updated_at FROM conversations WHERE id = ? AND user_id = ?", (conversation_id, user_id)).fetchone()
     finally:
         connection.close()
-
-# =========================================================
-# 23. GET DATABASE HISTORY
-# =========================================================
 
 def get_database_history(conversation_id, user_id):
     connection = get_db_connection()
@@ -853,10 +688,6 @@ def get_database_history(conversation_id, user_id):
         return [dict(row) for row in reversed(rows)]
     finally:
         connection.close()
-
-# =========================================================
-# 24. SAVE CONVERSATION
-# =========================================================
 
 def save_conversation(conversation_id, user_id, user_message, ai_response, is_new=False):
     connection = get_db_connection()
@@ -877,10 +708,6 @@ def save_conversation(conversation_id, user_id, user_message, ai_response, is_ne
         raise
     finally:
         connection.close()
-
-# =========================================================
-# 25. API CHAT
-# =========================================================
 
 @app.route("/api/chat", methods=["POST"])
 @login_required
@@ -941,10 +768,6 @@ def chat():
         traceback.print_exc()
         return jsonify({"success": False, "error": "April GPT gagal memproses permintaan. Silakan periksa terminal Flask.", "error_type": type(error).__name__}), 500
 
-# =========================================================
-# 26. API GET ALL USER CONVERSATIONS
-# =========================================================
-
 @app.route("/api/conversations", methods=["GET"])
 @login_required
 def get_conversations():
@@ -962,10 +785,6 @@ def get_conversations():
     finally:
         if connection:
             connection.close()
-
-# =========================================================
-# 27. API GET ONE USER CONVERSATION
-# =========================================================
 
 @app.route("/api/conversations/<conversation_id>", methods=["GET"])
 @login_required
@@ -986,10 +805,6 @@ def get_conversation(conversation_id):
     finally:
         if connection:
             connection.close()
-
-# =========================================================
-# 28. API DELETE USER CONVERSATION
-# =========================================================
 
 @app.route("/api/conversations/<conversation_id>", methods=["DELETE"])
 @login_required
@@ -1015,9 +830,130 @@ def delete_conversation(conversation_id):
         if connection:
             connection.close()
 
-# =========================================================
-# 29. ERROR HANDLERS
-# =========================================================
+@app.route("/api/account/request-delete-otp", methods=["POST"])
+@login_required
+def request_delete_account_otp():
+    try:
+        user = get_current_user()
+        if not user or not user["email"]:
+            return jsonify({"success": False, "error": "Email akun tidak ditemukan. Silakan daftar ulang dengan email."}), 400
+        email = user["email"]
+        if _check_otp_request_rate_limit(email):
+            return jsonify({"success": False, "error": "Terlalu banyak permintaan OTP. Coba lagi 1 jam lagi."}), 429
+        otp = generate_otp()
+        save_otp(email, otp, "delete_account")
+        ok, err = send_otp_email(email, otp, purpose="delete_account")
+        if not ok:
+            return jsonify({"success": False, "error": f"Gagal kirim OTP: {err}"}), 500
+        return jsonify({"success": True, "message": "Kode OTP hapus akun sudah dikirim ke email Anda."}), 200
+    except Exception as error:
+        print("REQUEST DELETE OTP ERROR:", error)
+        traceback.print_exc()
+        return jsonify({"success": False, "error": "Gagal mengirim OTP hapus akun."}), 500
+
+@app.route("/api/account/delete", methods=["POST"])
+@login_required
+def delete_account():
+    user_id = session.get("user_id")
+    username = session.get("username", "Unknown")
+    try:
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"success": False, "error": "Data request tidak valid."}), 400
+        confirm_text = str(data.get("confirm_text", "")).strip()
+        password = str(data.get("password", ""))
+        otp_input = str(data.get("otp", "")).strip()
+        if confirm_text != "HAPUS":
+            return jsonify({"success": False, "error": "Ketik HAPUS dengan huruf besar untuk konfirmasi."}), 400
+        if not password:
+            return jsonify({"success": False, "error": "Password wajib diisi."}), 400
+        if not otp_input or len(otp_input) != getattr(Config, "OTP_LENGTH", 6) or not otp_input.isdigit():
+            return jsonify({"success": False, "error": "Kode OTP tidak valid."}), 400
+        connection = get_db_connection()
+        try:
+            user = connection.execute("SELECT id, username, email, password FROM users WHERE id = ?", (user_id,)).fetchone()
+            if not user:
+                return jsonify({"success": False, "error": "Akun tidak ditemukan."}), 404
+            if not check_password_hash(user["password"], password):
+                return jsonify({"success": False, "error": "Password salah."}), 403
+            if not user["email"]:
+                return jsonify({"success": False, "error": "Email akun tidak ditemukan."}), 400
+            email = user["email"]
+        finally:
+            connection.close()
+        status, row = verify_otp_code(email, otp_input, "delete_account")
+        if status == "not_found":
+            return jsonify({"success": False, "error": "Kode OTP salah atau sudah dipakai. Klik Kirim OTP lagi."}), 400
+        if status == "expired":
+            return jsonify({"success": False, "error": "Kode OTP sudah kedaluwarsa. Klik Kirim OTP lagi."}), 400
+        if status == "locked":
+            return jsonify({"success": False, "error": "Terlalu banyak percobaan salah. Kode OTP hangus, klik Kirim OTP lagi."}), 400
+        if status == "wrong":
+            return jsonify({"success": False, "error": "Kode OTP salah. Periksa kembali kode di email kamu."}), 400
+        if status != "ok":
+            return jsonify({"success": False, "error": "Verifikasi OTP gagal."}), 400
+        mark_otp_used(row["id"])
+        connection = get_db_connection()
+        try:
+            conv_rows = connection.execute("SELECT id FROM conversations WHERE user_id = ?", (user_id,)).fetchall()
+            for conv in conv_rows:
+                connection.execute("DELETE FROM messages WHERE conversation_id = ?", (conv["id"],))
+            connection.execute("DELETE FROM conversations WHERE user_id = ?", (user_id,))
+            connection.execute("DELETE FROM otp_codes WHERE email = ?", (email,))
+            connection.execute("DELETE FROM users WHERE id = ?", (user_id,))
+            connection.commit()
+            print(f"ACCOUNT DELETED PERMANENT: {username} / {email} - Powered by. MR ONE")
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+        session.clear()
+        return jsonify({"success": True, "message": "Akun berhasil dihapus permanen. Terima kasih sudah memakai April GPT."}), 200
+    except Exception as error:
+        print("DELETE ACCOUNT ERROR:", error)
+        traceback.print_exc()
+        return jsonify({"success": False, "error": "Gagal menghapus akun. Silakan coba kembali."}), 500
+
+@app.route("/api/account/change-password", methods=["POST"])
+@login_required
+def change_password():
+    user_id = session.get("user_id")
+    try:
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"success": False, "error": "Data request tidak valid."}), 400
+        current_password = str(data.get("current_password", ""))
+        new_password = str(data.get("new_password", ""))
+        confirm_password = str(data.get("confirm_password", ""))
+        if not current_password or not new_password:
+            return jsonify({"success": False, "error": "Password lama dan password baru wajib diisi."}), 400
+        if new_password != confirm_password:
+            return jsonify({"success": False, "error": "Konfirmasi password baru tidak cocok."}), 400
+        new_password, password_error = validate_password(new_password)
+        if password_error:
+            return jsonify({"success": False, "error": password_error}), 400
+        connection = get_db_connection()
+        try:
+            user = connection.execute("SELECT id, password FROM users WHERE id = ?", (user_id,)).fetchone()
+            if not user:
+                return jsonify({"success": False, "error": "Akun tidak ditemukan."}), 404
+            if not check_password_hash(user["password"], current_password):
+                return jsonify({"success": False, "error": "Password lama salah."}), 403
+            if check_password_hash(user["password"], new_password):
+                return jsonify({"success": False, "error": "Password baru tidak boleh sama dengan password lama."}), 400
+            connection.execute("UPDATE users SET password = ? WHERE id = ?", (generate_password_hash(new_password), user_id))
+            connection.commit()
+            return jsonify({"success": True, "message": "Password berhasil diubah. Silakan login ulang dengan password baru."}), 200
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+    except Exception as error:
+        print("CHANGE PASSWORD ERROR:", error)
+        traceback.print_exc()
+        return jsonify({"success": False, "error": "Gagal mengubah password."}), 500
 
 @app.errorhandler(400)
 def bad_request(error):
@@ -1052,10 +988,6 @@ def internal_server_error(error):
         return jsonify({"success": False, "error": "Terjadi kesalahan internal pada server."}), 500
     return ("Terjadi kesalahan internal pada server.", 500)
 
-# =========================================================
-# 30. SERVER STARTUP - DEBUG DIMATIKAN DI PRODUCTION
-# =========================================================
-
 if __name__ == "__main__":
     _debug = os.getenv("FLASK_DEBUG", "").lower() == "true"
     print("\n" + "=" * 60)
@@ -1064,13 +996,15 @@ if __name__ == "__main__":
     print("LOCAL URL:", "http://127.0.0.1:5000")
     print("GEMINI:", "INITIALIZED" if client else "DISCONNECTED")
     print("DATABASE:", "CONNECTED" if check_database_connection() else "DISCONNECTED")
-    print("SMTP:", Config.SMTP_USER)
+    print("SMTP:", "CONFIGURED" if Config.SMTP_USER else "NOT CONFIGURED")
     print("AUTHENTICATION : ENABLED + OTP (HASHED) REGISTER & LOGIN")
     print("USER ISOLATION : ENABLED")
     print("CSRF PROTECTION: ENABLED")
     print("SECURITY HEADERS: ENABLED")
     print("USERNAME       : CASE-SENSITIVE")
     print("SESSION        : 12 JAM")
+    print("DELETE ACCOUNT : ENABLED - Opsi B (HAPUS + Password + OTP)")
+    print("Powered by. MR ONE")
     print("DEBUG MODE     :", "ENABLED - JANGAN DI PRODUCTION" if _debug else "DISABLED - AMAN")
     print("=" * 60 + "\n")
     app.run(host="0.0.0.0", port=5000, debug=_debug, threaded=True)
