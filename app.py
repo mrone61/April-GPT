@@ -33,7 +33,6 @@ _IS_HTTPS = os.getenv("FLASK_HTTPS", "").lower() == "true"
 app.config["SESSION_COOKIE_SECURE"] = _IS_HTTPS
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(minutes=30)
 app.config["IDLE_TIMEOUT_SECONDS"] = 60
-# FIX: idle lebih longgar buat urus akun, karena user pasti pindah tab buka email buat copy OTP
 app.config["ACCOUNT_IDLE_TIMEOUT_SECONDS"] = 10 * 60
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
 
@@ -209,6 +208,10 @@ def send_otp_email(to_email, otp_code, purpose="register"):
             msg["Subject"] = "Kode OTP Ganti Password April GPT"
             title = "Kode OTP Ganti Password"
             note = "Seseorang meminta ganti password akun April GPT kamu."
+        elif purpose == "forgot_password":
+            msg["Subject"] = "Kode OTP Reset Password April GPT"
+            title = "Kode OTP Reset Password"
+            note = "Seseorang meminta reset password akun April GPT kamu. Jika ini bukan kamu, abaikan email ini dan JANGAN bagikan kode ini ke siapapun."
         else:
             msg["Subject"] = "Kode OTP April GPT - Verifikasi Akun"
             title = "Kode OTP Verifikasi Akun"
@@ -228,8 +231,8 @@ Jika kamu salah memasukkan kode sebanyak 5 kali, kode akan hangus dan kamu harus
 
 Jika kamu tidak merasa melakukan ini, abaikan email ini.
 
-- April GPT
-Powered by. MR ONE
+Jekson Kambu
+Developer
 """
         msg.attach(MIMEText(body, "plain"))
         server = smtplib.SMTP(Config.SMTP_HOST, Config.SMTP_PORT, timeout=20)
@@ -275,8 +278,8 @@ Timezone    : {tz}
 
 Silakan login untuk mulai memakai April GPT. Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.
 
-- April GPT
-Powered by. MR ONE
+Jekson Kambu
+Developer
 """
         html_body = f"""
 <html><body style="font-family: Arial, sans-serif; color: #111111;">
@@ -292,7 +295,7 @@ Powered by. MR ONE
 <tr><td style="padding: 3px 0; width: 120px;">Timezone</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{tz}</td></tr>
 </table>
 <p>Silakan login untuk mulai memakai April GPT.<br>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.</p>
-<p>- April GPT<br>Powered by. MR ONE</p>
+<p style="margin:0; line-height:1.4;">Jekson Kambu<br>Developer</p>
 </body></html>
 """
         msg.attach(MIMEText(plain_body, "plain"))
@@ -343,8 +346,8 @@ Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu.
 
 Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.
 
-- April GPT
-Powered by. MR ONE
+Jekson Kambu
+Developer
 """
         html_body = f"""
 <html><body style="font-family: Arial, sans-serif; color: #111111;">
@@ -361,7 +364,7 @@ Powered by. MR ONE
 </table>
 <p>Jika lokasi di atas memang kamu (misal Manado, North Sulawesi), abaikan email ini.<br>Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu.</p>
 <p>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.</p>
-<p>- April GPT<br>Powered by. MR ONE</p>
+<p style="margin:0; line-height:1.4;">Jekson Kambu<br>Developer</p>
 </body></html>
 """
         msg.attach(MIMEText(plain_body, "plain"))
@@ -487,9 +490,6 @@ def get_db_connection():
 def generate_id():
     return str(uuid.uuid4())
 
-# FIX UTAMA: csrf_token yang bisa dipakai 2 cara
-# {{ csrf_token }} -> jadi string
-# {{ csrf_token() }} -> juga jadi string, tidak error lagi di index.html lama
 class _CsrfToken(str):
     def __call__(self):
         return str(self)
@@ -506,10 +506,7 @@ def inject_template_helpers():
 @app.before_request
 def csrf_protection_and_idle():
     session.permanent = True
-    idle_exempt = ["/login", "/verify-login-otp", "/resend-login-otp", "/register", "/verify-otp", "/resend-otp", "/api/status", "/logout"]
-    # FIX UTAMA: idle beda buat urus akun vs chat biasa
-    # Chat biasa = 60 detik, Urus akun (hapus akun / ganti password) = 10 menit
-    # karena user pasti pindah tab buka email buat copy OTP hapus akun
+    idle_exempt = ["/login", "/verify-login-otp", "/resend-login-otp", "/register", "/verify-otp", "/resend-otp", "/api/status", "/logout", "/api/auth/forgot-password-request", "/api/auth/forgot-password-verify", "/api/auth/forgot-password-reset"]
     if session.get("user_id") and request.path not in idle_exempt and not request.path.startswith("/static"):
         now = time.time()
         last = session.get("last_activity", now)
@@ -827,6 +824,89 @@ def resend_login_otp():
     if not ok:
         return render_template("verify_login_otp.html", error=f"Gagal kirim ulang OTP: {err}", email=email)
     return render_template("verify_login_otp.html", error=None, email=email, success="Kode OTP login baru sudah dikirim ke email kamu.")
+
+@app.route("/api/auth/forgot-password-request", methods=["POST"])
+def forgot_password_request():
+    try:
+        data = request.get_json(silent=True) or {}
+        email_raw = str(data.get("email", "")).strip().lower()
+        email, err = validate_email(email_raw)
+        if err:
+            return jsonify({"success": False, "error": err}), 400
+        conn = get_db_connection()
+        try:
+            user = conn.execute("SELECT id, email FROM users WHERE email = ?", (email,)).fetchone()
+        finally:
+            conn.close()
+        if not user:
+            return jsonify({"success": True, "message": "Jika email terdaftar, kode OTP sudah dikirim."}), 200
+        if _check_otp_request_rate_limit(email):
+            return jsonify({"success": False, "error": "Terlalu banyak permintaan OTP. Coba lagi 1 jam lagi."}), 429
+        otp = generate_otp()
+        save_otp(email, otp, "forgot_password")
+        ok, err2 = send_otp_email(email, otp, purpose="forgot_password")
+        if not ok:
+            return jsonify({"success": False, "error": f"Gagal kirim OTP: {err2}"}), 500
+        return jsonify({"success": True, "message": "Kode OTP reset password sudah dikirim ke email kamu."}), 200
+    except Exception as e:
+        print("FORGOT REQUEST ERROR:", e)
+        traceback.print_exc()
+        return jsonify({"success": False, "error": "Gagal mengirim OTP."}), 500
+
+@app.route("/api/auth/forgot-password-verify", methods=["POST"])
+def forgot_password_verify():
+    try:
+        data = request.get_json(silent=True) or {}
+        email = str(data.get("email", "")).strip().lower()
+        otp_input = str(data.get("otp", "")).strip()
+        if not otp_input or len(otp_input) != 6 or not otp_input.isdigit():
+            return jsonify({"success": False, "error": "Kode OTP tidak valid."}), 400
+        status, row = verify_otp_code(email, otp_input, "forgot_password")
+        if status == "not_found":
+            return jsonify({"success": False, "error": "Kode OTP salah atau sudah dipakai."}), 400
+        if status == "expired":
+            return jsonify({"success": False, "error": "Kode OTP sudah kedaluwarsa."}), 400
+        if status == "locked":
+            return jsonify({"success": False, "error": "Terlalu banyak percobaan salah. Minta kode baru."}), 400
+        if status == "wrong":
+            return jsonify({"success": False, "error": "Kode OTP salah."}), 400
+        return jsonify({"success": True, "message": "OTP benar."}), 200
+    except Exception as e:
+        print("FORGOT VERIFY ERROR:", e)
+        traceback.print_exc()
+        return jsonify({"success": False, "error": "Gagal verifikasi OTP."}), 500
+
+@app.route("/api/auth/forgot-password-reset", methods=["POST"])
+def forgot_password_reset():
+    try:
+        data = request.get_json(silent=True) or {}
+        email = str(data.get("email", "")).strip().lower()
+        otp_input = str(data.get("otp", "")).strip()
+        new_password = str(data.get("new_password", ""))
+        confirm_password = str(data.get("confirm_password", ""))
+        if new_password != confirm_password:
+            return jsonify({"success": False, "error": "Konfirmasi password tidak cocok."}), 400
+        new_password, pw_err = validate_password(new_password)
+        if pw_err:
+            return jsonify({"success": False, "error": pw_err}), 400
+        status, row = verify_otp_code(email, otp_input, "forgot_password")
+        if status != "ok":
+            return jsonify({"success": False, "error": "Kode OTP salah / kedaluwarsa. Verifikasi ulang."}), 400
+        mark_otp_used(row["id"])
+        conn = get_db_connection()
+        try:
+            user = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+            if not user:
+                return jsonify({"success": False, "error": "Akun tidak ditemukan."}), 404
+            conn.execute("UPDATE users SET password = ? WHERE email = ?", (generate_password_hash(new_password), email))
+            conn.commit()
+        finally:
+            conn.close()
+        return jsonify({"success": True, "message": "Password berhasil direset. Silakan login."}), 200
+    except Exception as e:
+        print("FORGOT RESET ERROR:", e)
+        traceback.print_exc()
+        return jsonify({"success": False, "error": "Gagal reset password."}), 500
 
 @app.route("/logout", methods=["POST"])
 @login_required
@@ -1231,6 +1311,7 @@ if __name__ == "__main__":
     print("DELETE ACCOUNT : ENABLED - Opsi B (HAPUS + Password + OTP + Projects)")
     print("LOGIN EMAIL    : ENABLED - Jam WIB Saja + HTML Table Rata + Lokasi Real-Time")
     print("REGISTER EMAIL : ENABLED - Akun Berhasil Dibuat")
+    print("FORGOT PASSWORD: ENABLED - OTP via Email")
     print("Powered by. MR ONE")
     print("DEBUG MODE     :", "ENABLED - JANGAN DI PRODUCTION" if _debug else "DISABLED - AMAN")
     print("=" * 60)
