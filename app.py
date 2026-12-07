@@ -18,7 +18,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from google import genai
 from google.genai import types
 from config import Config
-from database.db_manager import DATABASE_PATH, init_db
+from database.db_manager import DATABASE_PATH, init_db, delete_all_user_data
 
 app = Flask(__name__)
 app.config.from_object(Config)
@@ -198,7 +198,7 @@ def validate_email(email):
     if not isinstance(email, str):
         return None, "Email tidak valid."
     email = email.strip().lower()
-    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+    if not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", email):
         return None, "Format email tidak valid."
     if len(email) > 100:
         return None, "Email terlalu panjang."
@@ -250,7 +250,7 @@ def initialize_database():
         connection.execute("CREATE INDEX IF NOT EXISTS idx_messages_conversation_id ON messages(conversation_id)")
         connection.execute("CREATE INDEX IF NOT EXISTS idx_otp_email ON otp_codes(email)")
         connection.commit()
-        print("\n" + "=" * 60)
+        print("\\n" + "=" * 60)
         print("APRIL GPT DATABASE - SECURED")
         print("=" * 60)
         print("STATUS    : CONNECTED")
@@ -264,7 +264,7 @@ def initialize_database():
         print("USERNAME  : CASE-SENSITIVE LOGIN")
         print("SESSION   : 12 JAM")
         print("Powered by. MR ONE")
-        print("=" * 60 + "\n")
+        print("=" * 60 + "\\n")
     except Exception:
         connection.rollback()
         raise
@@ -305,12 +305,12 @@ def csrf_protection():
     expected_token = session.get("_csrf_token")
     provided_token = request.headers.get("X-CSRF-Token") or request.form.get("csrf_token")
     if not expected_token or not provided_token or not hmac.compare_digest(str(expected_token), str(provided_token)):
-        print("\n" + "=" * 55)
+        print("\\n" + "=" * 55)
         print("APRIL GPT CSRF PROTECTION")
         print("=" * 55)
         print("REQUEST:", request.method, request.path)
         print("STATUS : INVALID TOKEN")
-        print("=" * 55 + "\n")
+        print("=" * 55 + "\\n")
         if request.path.startswith("/api/"):
             return jsonify({"success": False, "error": "Token keamanan tidak valid atau kedaluwarsa. Muat ulang halaman, lalu coba kembali."}), 403
         return ("Permintaan ditolak karena token keamanan tidak valid. Silakan muat ulang halaman.", 403)
@@ -623,19 +623,19 @@ client = None
 if Config.GEMINI_API_KEY:
     try:
         client = genai.Client(api_key=Config.GEMINI_API_KEY)
-        print("\n" + "=" * 55)
+        print("\\n" + "=" * 55)
         print("APRIL GPT GEMINI")
         print("=" * 55)
         print("STATUS :", "INITIALIZED")
         print("MODEL  :", Config.AI_MODEL)
         print("Powered by. MR ONE")
-        print("=" * 55 + "\n")
+        print("=" * 55 + "\\n")
     except Exception as error:
         print("GEMINI INITIALIZATION ERROR:", error)
         traceback.print_exc()
 else:
-    print("\nGEMINI API KEY NOT FOUND.")
-    print("Periksa GEMINI_API_KEY pada file .env.\n")
+    print("\\nGEMINI API KEY NOT FOUND.")
+    print("Periksa GEMINI_API_KEY pada file .env.\\n")
 
 @app.route("/api/status", methods=["GET"])
 def status():
@@ -744,7 +744,7 @@ def chat():
             history = get_database_history(conversation_id, user_id)
         contents = prepare_history(history)
         contents.append(types.Content(role="user", parts=[types.Part(text=message)]))
-        print("\n" + "=" * 55)
+        print("\\n" + "=" * 55)
         print("APRIL GPT PROCESSING")
         print("=" * 55)
         print("USER:", session.get("username"))
@@ -893,21 +893,8 @@ def delete_account():
         if status != "ok":
             return jsonify({"success": False, "error": "Verifikasi OTP gagal."}), 400
         mark_otp_used(row["id"])
-        connection = get_db_connection()
-        try:
-            conv_rows = connection.execute("SELECT id FROM conversations WHERE user_id = ?", (user_id,)).fetchall()
-            for conv in conv_rows:
-                connection.execute("DELETE FROM messages WHERE conversation_id = ?", (conv["id"],))
-            connection.execute("DELETE FROM conversations WHERE user_id = ?", (user_id,))
-            connection.execute("DELETE FROM otp_codes WHERE email = ?", (email,))
-            connection.execute("DELETE FROM users WHERE id = ?", (user_id,))
-            connection.commit()
-            print(f"ACCOUNT DELETED PERMANENT: {username} / {email} - Powered by. MR ONE")
-        except Exception:
-            connection.rollback()
-            raise
-        finally:
-            connection.close()
+        delete_all_user_data(user_id)
+        print(f"ACCOUNT DELETED PERMANENT: {username} / {email} - Powered by. MR ONE")
         session.clear()
         return jsonify({"success": True, "message": "Akun berhasil dihapus permanen. Terima kasih sudah memakai April GPT."}), 200
     except Exception as error:
@@ -990,7 +977,7 @@ def internal_server_error(error):
 
 if __name__ == "__main__":
     _debug = os.getenv("FLASK_DEBUG", "").lower() == "true"
-    print("\n" + "=" * 60)
+    print("\\n" + "=" * 60)
     print("APRIL GPT SERVER - SECURED")
     print("=" * 60)
     print("LOCAL URL:", "http://127.0.0.1:5000")
@@ -1003,8 +990,8 @@ if __name__ == "__main__":
     print("SECURITY HEADERS: ENABLED")
     print("USERNAME       : CASE-SENSITIVE")
     print("SESSION        : 12 JAM")
-    print("DELETE ACCOUNT : ENABLED - Opsi B (HAPUS + Password + OTP)")
+    print("DELETE ACCOUNT : ENABLED - Opsi B (HAPUS + Password + OTP + Projects)")
     print("Powered by. MR ONE")
     print("DEBUG MODE     :", "ENABLED - JANGAN DI PRODUCTION" if _debug else "DISABLED - AMAN")
-    print("=" * 60 + "\n")
+    print("=" * 60 + "\\n")
     app.run(host="0.0.0.0", port=5000, debug=_debug, threaded=True)
