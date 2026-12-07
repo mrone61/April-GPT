@@ -89,11 +89,11 @@ def get_client_ip():
         return real_ip.strip()
     return request.remote_addr or "Tidak diketahui"
 
-def get_user_location(ip):
+def get_location_details(ip):
     if not ip or ip in ("127.0.0.1", "::1", "localhost"):
-        return "Perangkat Sendiri (Localhost / Testing)"
+        return "Perangkat Sendiri (Localhost / Testing)", "-", "-"
     if ip.startswith("10.") or ip.startswith("192.168.") or ip.startswith("172."):
-        return "Jaringan Lokal (WiFi / LAN Pribadi)"
+        return "Jaringan Lokal (WiFi / LAN Pribadi)", "-", "-"
     try:
         import urllib.request
         import json
@@ -102,12 +102,12 @@ def get_user_location(ip):
         with urllib.request.urlopen(req, timeout=3) as resp:
             data = json.loads(resp.read().decode("utf-8"))
         if data.get("status") != "success":
-            return "Lokasi tidak diketahui"
+            return "Lokasi tidak diketahui", "-", "-"
         city = data.get("city") or ""
         region = data.get("regionName") or ""
         country = data.get("country") or ""
-        isp = data.get("isp") or ""
-        tz = data.get("timezone") or ""
+        isp = data.get("isp") or "-"
+        tz = data.get("timezone") or "-"
         parts = []
         if city:
             parts.append(city)
@@ -116,14 +116,10 @@ def get_user_location(ip):
         if country:
             parts.append(country)
         location = ", ".join(parts) if parts else "Lokasi tidak diketahui"
-        if isp:
-            location += f" (ISP: {isp})"
-        if tz:
-            location += f" - {tz}"
-        return location
+        return location, isp, tz
     except Exception as e:
         print("GET LOCATION ERROR:", e)
-        return "Lokasi tidak diketahui"
+        return "Lokasi tidak diketahui", "-", "-"
 
 def generate_otp():
     length = getattr(Config, "OTP_LENGTH", 6)
@@ -251,7 +247,7 @@ def send_login_success_email(to_email, username):
             login_ip = get_client_ip()
         except Exception:
             login_ip = "Tidak diketahui"
-        location = get_user_location(login_ip)
+        location, isp, tz = get_location_details(login_ip)
         msg = MIMEMultipart()
         msg["From"] = Config.SMTP_FROM
         msg["To"] = to_email
@@ -261,10 +257,13 @@ Halo {username},
 
 Kamu baru saja berhasil login ke April GPT.
 
-Waktu login : {login_time}
-IP Address  : {login_ip}
-Lokasi      : {location}
-Akun        : {username} ({to_email})
+{'Email':<12} : {to_email}
+{'Username':<12} : {username}
+{'Waktu Login':<12} : {login_time}
+{'IP Address':<12} : {login_ip}
+{'Lokasi':<12} : {location}
+{'ISP':<12} : {isp}
+{'Timezone':<12} : {tz}
 
 Jika lokasi di atas memang kamu (misal Manado, North Sulawesi), abaikan email ini.
 Jika lokasi di atas BUKAN kamu, misal login dari kota / negara lain yang tidak kamu kenal, segera login dan ganti password kamu. Kemungkinan akun kamu sedang dicoba dibobol orang lain.
@@ -280,7 +279,7 @@ Powered by. MR ONE
         server.login(Config.SMTP_USER, Config.SMTP_PASS)
         server.send_message(msg)
         server.quit()
-        print(f"LOGIN SUCCESS EMAIL SENT TO {to_email} - {location}")
+        print(f"LOGIN SUCCESS EMAIL SENT TO {to_email} - {location} - {isp}")
         return True
     except Exception as e:
         print("SEND LOGIN SUCCESS EMAIL ERROR:", e)
@@ -1103,7 +1102,7 @@ if __name__ == "__main__":
     print("USERNAME       : CASE-SENSITIVE")
     print("SESSION        : 12 JAM")
     print("DELETE ACCOUNT : ENABLED - Opsi B (HAPUS + Password + OTP + Projects)")
-    print("LOGIN EMAIL    : ENABLED - Kirim Email Login Berhasil + Lokasi Real-Time")
+    print("LOGIN EMAIL    : ENABLED - Kirim Email Login Berhasil + Lokasi + Rata Kiri")
     print("Powered by. MR ONE")
     print("DEBUG MODE     :", "ENABLED - JANGAN DI PRODUCTION" if _debug else "DISABLED - AMAN")
     print("=" * 60)
