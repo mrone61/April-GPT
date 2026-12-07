@@ -17,7 +17,7 @@
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
     <style>
-        /* ===== APRIL GPT - SPEAKER TRANSPARAN PROFESIONAL ===== */
+        /* ===== APRIL GPT - AUDIO BUTTON MODERN INTERNASIONAL ===== */
         .ai-actions {
             display: flex;
             gap: 6px;
@@ -26,7 +26,7 @@
             border-top: 1px solid rgba(0,0,0,0.06);
         }
         .ai-actions button,
-        .ai-emoji-btn {
+        .ai-icon-btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -35,32 +35,29 @@
             background: transparent;
             border: 1px solid rgba(0,0,0,0.08);
             color: #666;
-            font-size: 14px;
+            font-size: 13px;
             line-height: 1;
             padding: 0;
             border-radius: 10px;
             cursor: pointer;
             transition: all .2s;
-            backdrop-filter: blur(4px);
         }
+        .ai-actions button i,
+        .ai-icon-btn i { font-size: 13px; }
         .ai-actions button:hover,
-        .ai-emoji-btn:hover {
+        .ai-icon-btn:hover {
             background: rgba(0,0,0,0.05);
             color: #171717;
             border-color: rgba(0,0,0,0.12);
-            transform: none;
         }
         .ai-actions button.is-speaking,
-        .ai-emoji-btn.is-speaking {
+        .ai-icon-btn.is-speaking {
             background: #171717;
             color: #fff;
             border-color: #171717;
         }
         .ai-actions button:disabled,
-        .ai-emoji-btn:disabled {
-            opacity: .5;
-            cursor: wait;
-        }
+        .ai-icon-btn:disabled { opacity: .5; cursor: wait; }
     </style>
 </head>
 <body>
@@ -221,4 +218,4 @@
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.8/dist/purify.min.js"></script>
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 </body>
-                    </html>
+                </html>
