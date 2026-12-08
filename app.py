@@ -31,8 +31,9 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 _IS_HTTPS = os.getenv("FLASK_HTTPS", "").lower() == "true"
 app.config["SESSION_COOKIE_SECURE"] = _IS_HTTPS
-app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(minutes=30)
-app.config["IDLE_TIMEOUT_SECONDS"] = 60
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=7)
+app.config["SESSION_PERMANENT"] = True
+app.config["IDLE_TIMEOUT_SECONDS"] = 10 * 60
 app.config["ACCOUNT_IDLE_TIMEOUT_SECONDS"] = 10 * 60
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
 
@@ -275,7 +276,7 @@ Timezone    : {tz}
 Jika ini memang kamu, abaikan email ini.
 Jika ini BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di halaman Login.
 
-Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.
+Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.
 
 MR ONE
 Developer
@@ -294,7 +295,7 @@ Developer
 <tr><td style="padding: 3px 0; width: 120px;">Timezone</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{tz}</td></tr>
 </table>
 <p>Jika ini memang kamu, abaikan email ini.<br>Jika ini BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di halaman Login.</p>
-<p>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.</p>
+<p>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.</p>
 <p style="margin:0; line-height:1.4;">MR ONE<br>Developer</p>
 </body></html>
 """
@@ -341,7 +342,7 @@ Lokasi      : {location}
 ISP         : {isp}
 Timezone    : {tz}
 
-Silakan login untuk mulai memakai April GPT. Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.
+Silakan login untuk mulai memakai April GPT. Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.
 
 MR ONE
 Developer
@@ -359,7 +360,7 @@ Developer
 <tr><td style="padding: 3px 0; width: 120px;">ISP</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{isp}</td></tr>
 <tr><td style="padding: 3px 0; width: 120px;">Timezone</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{tz}</td></tr>
 </table>
-<p>Silakan login untuk mulai memakai April GPT.<br>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.</p>
+<p>Silakan login untuk mulai memakai April GPT.<br>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.</p>
 <p style="margin:0; line-height:1.4;">MR ONE<br>Developer</p>
 </body></html>
 """
@@ -409,7 +410,7 @@ Timezone    : {tz}
 Jika lokasi di atas memang kamu (misal Manado, North Sulawesi), abaikan email ini.
 Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di halaman Login.
 
-Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.
+Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.
 
 MR ONE
 Developer
@@ -428,7 +429,7 @@ Developer
 <tr><td style="padding: 3px 0; width: 120px;">Timezone</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{tz}</td></tr>
 </table>
 <p>Jika lokasi di atas memang kamu (misal Manado, North Sulawesi), abaikan email ini.<br>Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di halaman Login.</p>
-<p>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit tidak aktif.</p>
+<p>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.</p>
 <p style="margin:0; line-height:1.4;">MR ONE<br>Developer</p>
 </body></html>
 """
@@ -529,8 +530,8 @@ def initialize_database():
         print("HEADERS   : ENABLED")
         print("OTP LIMIT : 5x SALAH = HANGUS")
         print("USERNAME  : CASE-SENSITIVE LOGIN")
-        print("SESSION   : 30 MENIT + IDLE 1 MENIT AUTO LOGOUT")
-        print("Powered by. MR ONE")
+        print("SESSION   : 7 HARI + IDLE 10 MENIT + AUTO LOGOUT 1 MENIT NINGGALIN BROWSER (FRONTEND)")
+        print("Powered by. Jekson kambu")
         print("=" * 60)
     except Exception:
         connection.rollback()
@@ -578,7 +579,7 @@ def csrf_protection_and_idle():
         if request.path.startswith("/api/account/"):
             idle_timeout = app.config.get("ACCOUNT_IDLE_TIMEOUT_SECONDS", 600)
         else:
-            idle_timeout = app.config.get("IDLE_TIMEOUT_SECONDS", 60)
+            idle_timeout = app.config.get("IDLE_TIMEOUT_SECONDS", 600)
         if now - last > idle_timeout:
             session.clear()
             print(f"AUTO LOGOUT IDLE {idle_timeout} DETIK - {request.path}")
@@ -919,7 +920,6 @@ def forgot_password_request():
             user = conn.execute("SELECT id, email FROM users WHERE email = ?", (email,)).fetchone()
         finally:
             conn.close()
-        # FIX: Email tidak terdaftar / sudah dihapus -> JANGAN lanjut ke OTP, tetap di Step 1
         if not user:
             return jsonify({"success": False, "error": "Email tidak terdaftar / tidak ditemukan. Periksa lagi email kamu atau daftar akun baru."}), 404
         if _check_otp_request_rate_limit(email):
@@ -993,7 +993,6 @@ def forgot_password_reset():
 @app.route("/logout", methods=["POST"])
 @login_required
 def logout():
-    # Logout TANPA OTP, tapi kirim email notifikasi keamanan
     user = get_current_user()
     username = session.get("username", "Unknown")
     email = user.get("email") if user else None
@@ -1033,7 +1032,7 @@ if Config.GEMINI_API_KEY:
         print("=" * 55)
         print("STATUS :", "INITIALIZED")
         print("MODEL  :", Config.AI_MODEL)
-        print("Powered by. MR ONE")
+        print("Powered by. Jekson kambu")
         print("=" * 55)
     except Exception as error:
         print("GEMINI INITIALIZATION ERROR:", error)
@@ -1298,7 +1297,7 @@ def delete_account():
         except Exception:
             pass
         delete_all_user_data(user_id)
-        print(f"ACCOUNT DELETED PERMANENT: {username} / {email} - Powered by. MR ONE")
+        print(f"ACCOUNT DELETED PERMANENT: {username} / {email} - Powered by. Jekson kambu")
         session.clear()
         return jsonify({"success": True, "message": "Akun berhasil dihapus permanen. Terima kasih sudah memakai April GPT."}), 200
     except Exception as error:
@@ -1340,6 +1339,28 @@ def internal_server_error(error):
         return jsonify({"success": False, "error": "Terjadi kesalahan internal pada server."}), 500
     return ("Terjadi kesalahan internal pada server.", 500)
 
+@app.route("/api/translate", methods=["POST"])
+@login_required
+def translate_text():
+    try:
+        data = request.get_json(silent=True) or {}
+        text = str(data.get("text", "")).strip()
+        target = str(data.get("target_language", "en")).strip().lower()
+        if not text:
+            return jsonify({"success": False, "error": "Teks kosong."}), 400
+        if client is None:
+            return jsonify({"success": False, "error": "Gemini belum terhubung."}), 503
+        prompt = f"Translate the following text to English. Return ONLY the translated text, no explanation:\n\n{text[:8000]}"
+        resp = client.models.generate_content(model=Config.AI_MODEL, contents=[types.Content(role="user", parts=[types.Part(text=prompt)])])
+        translated = (resp.text or "").strip()
+        if not translated:
+            translated = text
+        return jsonify({"success": True, "translated": translated}), 200
+    except Exception as e:
+        print("TRANSLATE ERROR:", e)
+        traceback.print_exc()
+        return jsonify({"success": False, "error": "Gagal menerjemahkan."}), 500
+
 if __name__ == "__main__":
     _debug = os.getenv("FLASK_DEBUG", "").lower() == "true"
     print("=" * 60)
@@ -1354,7 +1375,7 @@ if __name__ == "__main__":
     print("CSRF PROTECTION: ENABLED - FIXED")
     print("SECURITY HEADERS: ENABLED")
     print("USERNAME       : CASE-SENSITIVE")
-    print("SESSION        : 30 MENIT + IDLE 1 MENIT AUTO LOGOUT")
+    print("SESSION        : 7 HARI + IDLE 10 MENIT + AUTO LOGOUT 1 MENIT NINGGALIN BROWSER (FRONTEND)")
     print("DELETE ACCOUNT : ENABLED - HAPUS + Password + OTP + Email Alert")
     print("LOGOUT         : ENABLED - Tanpa OTP + Email Alert")
     print("LOGIN EMAIL    : ENABLED - Jam WIB Saja + HTML Table Rata + Lokasi Real-Time")
