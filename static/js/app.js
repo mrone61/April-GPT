@@ -61,7 +61,7 @@ let deleteOtpCountdown = null;
 let deleteOtpSecondsLeft = 0;
 let isDeletingAccount = false;
 
-// ===== SPEAKER - PELAN & NGGAK PUTUS-PUTUS =====
+// ===== SPEAKER - PELAN, NYAMBUNG, NGGAK PUTUS-PUTUS =====
 let currentSpeakingButton = null;
 let isTranslating = false;
 let currentUtterance = null;
@@ -75,12 +75,16 @@ const LOADING_ICON = '<i class="fa-solid fa-spinner fa-spin"></i>';
 function cleanTextForSpeech(text) {
     if (!text) return "";
     let out = String(text);
+    // FIX JEDA NOMOR: "1. Kdkdksks" -> "1, Kdkdksks" biar nyambung, nggak stop lama di "1."
+    out = out.replace(/(\n\s*\d+)\.\s+/g, "$1, ");
+    out = out.replace(/(^|\s)(\d+)\.\s+/g, "$1$2, ");
+    // FIX JEDA GANTI BARIS: Ganti baris 1 / 2 baris jadi spasi aja, jangan jadi stop
+    out = out.replace(/[\r\n]+/g, " ");
     out = out.replace(/_{2,}/g, " ");
     out = out.replace(/-{3,}/g, " ");
     out = out.replace(/={3,}/g, " ");
     out = out.replace(/\*{3,}/g, " ");
     out = out.replace(/_{1,}/g, " ");
-    out = out.replace(/[\r\n]+/g, " ");
     out = out.replace(/\s+/g, " ");
     out = cleanLatex(out);
     out = out.replace(/```[\s\S]*?```/g, " ");
@@ -165,11 +169,12 @@ function speakNextChunk(button) {
     currentUtterance = utterance;
     utterance.onend = () => {
         if (!isSpeakingQueue) return;
-        setTimeout(() => { speakNextChunk(button); }, 150);
+        // FIX JEDA LAMA: Langsung lanjut, tanpa setTimeout 150ms. Ganti baris / nomor nggak boleh stop lama.
+        speakNextChunk(button);
     };
     utterance.onerror = () => {
         if (!isSpeakingQueue) return;
-        setTimeout(() => { speakNextChunk(button); }, 150);
+        speakNextChunk(button);
     };
     window.speechSynthesis.speak(utterance);
 }
@@ -194,8 +199,20 @@ function speakTextEnglish(rawText, button) {
         button.classList.add("is-speaking");
         currentSpeakingButton = button;
     }
-    let chunks = cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [cleaned];
+    // FIX: Potong cuma di titik kalimat beneran, bukan di "1." / "2."
+    let chunks = cleaned.match(/[^.!?]+[.!?]+(?=\s+[A-Z]|$)|[^.!?]+$/g) || [cleaned];
     chunks = chunks.map(c => c.trim()).filter(c => c.length > 0);
+    // FIX: Kalau ada chunk yang cuma "1," doang, gabungin ke chunk berikutnya biar nggak jeda
+    let merged = [];
+    for (let i = 0; i < chunks.length; i++) {
+        if (/^\d+,$/.test(chunks[i]) && i + 1 < chunks.length) {
+            merged.push(chunks[i] + " " + chunks[i+1]);
+            i++;
+        } else {
+            merged.push(chunks[i]);
+        }
+    }
+    chunks = merged;
     let finalChunks = [];
     chunks.forEach(c => {
         if (c.length <= 180) finalChunks.push(c);
