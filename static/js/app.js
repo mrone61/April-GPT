@@ -52,12 +52,13 @@ let isLoggingOut = false;
 let initializationStarted = false;
 let awayTimer = null;
 let awayStartTime = 0;
+let lastActivityTime = Date.now();
 let currentChatController = null;
 let deleteOtpCountdown = null;
 let deleteOtpSecondsLeft = 0;
 let isDeletingAccount = false;
 
-// ===== SPEAKER - PENYIAR BERITA - FIX JEDA PARAGRAF + EMOJI =====
+// ===== SPEAKER - PENYIAR BERITA =====
 let currentSpeakingButton = null;
 let isTranslating = false;
 let speechQueue = [];
@@ -82,13 +83,28 @@ function cleanTextForSpeech(text) {
     out = out.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
     out = out.replace(/https?:\/\/\S+/g, " ");
 
-    // ===== FIX EMOJI: Hapus semua emoji biar nggak dibaca / nggak jadi spasi lama =====
-    // 🥹 😊 😂 ❤️ 🔥 dll -> langsung hilang, kalimat tetap nyambung kayak penyiar
+    // FIX EMOJI
     out = out.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2B50}-\u{2B55}\u{200D}\u{FE0F}\u{00A9}\u{00AE}\u{203C}\u{2049}\u{2122}\u{2139}\u{2194}-\u{21AA}\u{231A}-\u{231B}\u{2328}\u{23CF}\u{23E9}-\u{23F3}\u{23FD}\u{24C2}\u{25AA}-\u{25AB}\u{25B6}\u{25C0}\u{25FB}-\u{25FE}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, "");
     out = out.replace(/\uFE0F/g, "");
     out = out.replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, "");
-    // Hapus sisa emoticon teks kayak :) :( :D dll biar nggak dibaca juga
     out = out.replace(/[:;]-?[)D(|Pp]/g, " ");
+
+    // ===== FIX GARIS __________________ / ------------------ / ================== =====
+    // Baris yang isinya CUMA garis / underscore / dash / sama dengan -> BUANG TOTAL
+    // Ini yang bikin jeda lama di contoh kamu bro
+    out = out.split("\n").map(line => {
+        const t = line.trim();
+        // Kalau barisnya cuma ___ --- === *** ___ dll, anggap kosong
+        if (/^[_=\-—–\*\.·\s]{3,}$/.test(t)) return "";
+        // Kalau barisnya cuma garis campur spasi, buang juga
+        if (/^[_\-=\*]{5,}$/.test(t.replace(/\s/g, ""))) return "";
+        return line;
+    }).join("\n");
+    // Sisa garis panjang di tengah kalimat, misal "halo ____ dunia" -> "halo dunia"
+    out = out.replace(/[_=\-—–]{3,}/g, " ");
+    out = out.replace(/_{2,}/g, " ");
+    out = out.replace(/-{2,}/g, " ");
+    out = out.replace(/={2,}/g, " ");
 
     // HAPUS BULLET & MINUS
     out = out.split("\n").map(line => {
@@ -104,18 +120,18 @@ function cleanTextForSpeech(text) {
     out = out.replace(/\s*[-_\u2013\u2014]\s*/g, " ");
     out = out.replace(/[*#_`~|]/g, " ");
 
-    // FIX PARAGRAF: ENTER 1 BARIS / 2 BARIS / JARAK PARAGRAF = 1 SPASI
+    // FIX PARAGRAF: ENTER 1 / 2 / 5 BARIS = 1 SPASI, NGGAK ADA JEDA
     out = out.replace(/\r\n/g, "\n");
     out = out.replace(/\r/g, "\n");
     out = out.replace(/\n+/g, " ");
     out = out.replace(/[ \t]+/g, " ");
     out = out.replace(/\s+/g, " ").trim();
-
     out = out.replace(/\.{2,}/g, ".");
     out = out.replace(/\s+,\s+/g, ", ");
     out = out.replace(/\s+\.\s+/g, ". ");
     out = out.replace(/\s+/g, " ").trim();
     out = out.replace(/\bminus\b/gi, " ");
+    out = out.replace(/\bunderscore\b/gi, " ");
     out = out.replace(/\s+/g, " ").trim();
     return out.slice(0, 8000);
 }
@@ -405,6 +421,11 @@ function isAccountModalOpen() {
     return !!(deleteOpen || settingsOpen);
 }
 
+function markActivity() {
+    lastActivityTime = Date.now();
+    clearAwayTimer();
+}
+
 function startAwayTimer() {
     if (isLoggingOut) return;
     if (awayTimer) return;
@@ -419,21 +440,21 @@ function stopAwayTimer() {
     clearAwayTimer();
 }
 
-function cancelAwayIfBack() {
-    if (!document.hidden) {
-        clearAwayTimer();
-    }
-}
-
 async function autoLogoutAway() {
     if (isLoggingOut) return;
     if (isAccountModalOpen()) { clearAwayTimer(); return; }
+    // FIX LOGOUT: Jangan pakai hasFocus lagi, itu yang bikin ke-logout pas masih di web
+    // Cek 2 hal aja yang beneran valid:
+    // 1. Tab masih hidden / beneran ditinggal
+    // 2. User udah nggak ada aktivitas 60 detik
     if (!document.hidden) { clearAwayTimer(); return; }
-    if (document.activeElement === messageInput) { clearAwayTimer(); return; }
-    if (document.hasFocus()) {
+    const idleTime = Date.now() - lastActivityTime;
+    if (idleTime < AWAY_LOGOUT_MS) {
+        // Masih ada aktivitas barusan, berarti masih di web, BATAL logout
         clearAwayTimer();
         return;
     }
+    if (document.activeElement === messageInput) { clearAwayTimer(); return; }
     isLoggingOut = true; clearAwayTimer();
     const csrfToken = getCSRFToken();
     try {
@@ -452,13 +473,15 @@ async function autoLogoutAway() {
 function initializeAwayLogout() {
     document.addEventListener("visibilitychange", () => {
         if (document.hidden) { startAwayTimer(); }
-        else { stopAwayTimer(); cancelAwayIfBack(); }
+        else { markActivity(); }
     });
-    window.addEventListener("focus", () => { stopAwayTimer(); });
-    window.addEventListener("pageshow", () => { stopAwayTimer(); });
-    ["keydown", "keyup", "input", "click", "touchstart", "touchend", "scroll", "mousemove"].forEach(evt => {
-        document.addEventListener(evt, () => { stopAwayTimer(); }, { passive: true });
+    window.addEventListener("focus", () => { markActivity(); });
+    window.addEventListener("pageshow", () => { markActivity(); });
+    // Semua aktivitas di DALAM web = update waktu terakhir + batalin timer
+    ["keydown", "keyup", "input", "click", "touchstart", "touchend", "scroll", "mousemove", "wheel"].forEach(evt => {
+        document.addEventListener(evt, () => { markActivity(); }, { passive: true });
     });
+    // TIDAK ADA window blur - blur yang bikin logout pas lagi ngetik
 }
 
 function initializeProfessorMode() {
