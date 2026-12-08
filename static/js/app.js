@@ -58,11 +58,9 @@ let deleteOtpCountdown = null;
 let deleteOtpSecondsLeft = 0;
 let isDeletingAccount = false;
 
-// ===== SPEAKER - PENYIAR BERITA =====
+// ===== SPEAKER - 1x NGOMONG LANGSUNG, NGGAK ADA POTONGAN, NGGAK ADA JEDA LAMA =====
 let currentSpeakingButton = null;
 let isTranslating = false;
-let speechQueue = [];
-let isSpeakingQueue = false;
 let currentUtterance = null;
 let speechResumeTimer = null;
 const SPEAKER_ICON = '<i class="fa-solid fa-volume-high"></i>';
@@ -71,7 +69,21 @@ const LOADING_ICON = '<i class="fa-solid fa-spinner fa-spin"></i>';
 
 function cleanTextForSpeech(text) {
     if (!text) return "";
-    let out = cleanLatex(String(text));
+    let out = String(text);
+
+    // ===== HAJAR PALING AWAL: GARIS ___ / --- / === / enter kosong =====
+    // Ini yang bikin diam lama di contoh kamu:
+    // "________________________________\n\n\nIni anjing"
+    // Langsung hajar di baris pertama, sebelum diapa-apain
+    out = out.replace(/_{2,}/g, " ");
+    out = out.replace(/-{3,}/g, " ");
+    out = out.replace(/={3,}/g, " ");
+    out = out.replace(/\*{3,}/g, " ");
+    out = out.replace(/_{1,}/g, " ");
+    out = out.replace(/[\r\n]+/g, " ");
+    out = out.replace(/\s+/g, " ");
+
+    out = cleanLatex(out);
     out = out.replace(/```[\s\S]*?```/g, " ");
     out = out.replace(/`([^`]+)`/g, "$1");
     out = out.replace(/\*\*([^*]+)\*\*/g, "$1");
@@ -83,48 +95,25 @@ function cleanTextForSpeech(text) {
     out = out.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
     out = out.replace(/https?:\/\/\S+/g, " ");
 
-    // FIX EMOJI
+    // FIX EMOJI - hapus total
     out = out.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2B50}-\u{2B55}\u{200D}\u{FE0F}\u{00A9}\u{00AE}\u{203C}\u{2049}\u{2122}\u{2139}\u{2194}-\u{21AA}\u{231A}-\u{231B}\u{2328}\u{23CF}\u{23E9}-\u{23F3}\u{23FD}\u{24C2}\u{25AA}-\u{25AB}\u{25B6}\u{25C0}\u{25FB}-\u{25FE}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, "");
     out = out.replace(/\uFE0F/g, "");
     out = out.replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, "");
     out = out.replace(/[:;]-?[)D(|Pp]/g, " ");
 
-    // ===== FIX GARIS __________________ / ------------------ / ================== =====
-    // Baris yang isinya CUMA garis / underscore / dash / sama dengan -> BUANG TOTAL
-    // Ini yang bikin jeda lama di contoh kamu bro
-    out = out.split("\n").map(line => {
-        const t = line.trim();
-        // Kalau barisnya cuma ___ --- === *** ___ dll, anggap kosong
-        if (/^[_=\-—–\*\.·\s]{3,}$/.test(t)) return "";
-        // Kalau barisnya cuma garis campur spasi, buang juga
-        if (/^[_\-=\*]{5,}$/.test(t.replace(/\s/g, ""))) return "";
-        return line;
-    }).join("\n");
-    // Sisa garis panjang di tengah kalimat, misal "halo ____ dunia" -> "halo dunia"
-    out = out.replace(/[_=\-—–]{3,}/g, " ");
-    out = out.replace(/_{2,}/g, " ");
+    // HAJAR LAGI garis yang masih nyangkut di tengah
+    out = out.replace(/[_=\-—–]{2,}/g, " ");
+    out = out.replace(/_{1,}/g, " ");
     out = out.replace(/-{2,}/g, " ");
     out = out.replace(/={2,}/g, " ");
 
     // HAPUS BULLET & MINUS
-    out = out.split("\n").map(line => {
-        let l = line.trim();
-        l = l.replace(/^[-*•+\u2013\u2014\u2022]\s+/, "");
-        l = l.replace(/^\d+[.)]\s+/, "");
-        l = l.replace(/^[a-zA-Z][.)]\s+/, "");
-        return l;
-    }).join("\n");
+    out = out.split(" ").map(w => w.trim()).filter(w => w.length > 0).join(" ");
     out = out.replace(/(\d+)\s*-\s*(\d+)/g, "$1 to $2");
-    out = out.replace(/(\d+)\s*\u2013\s*(\d+)/g, "$1 to $2");
-    out = out.replace(/(\d+)\s*\u2014\s*(\d+)/g, "$1 to $2");
     out = out.replace(/\s*[-_\u2013\u2014]\s*/g, " ");
     out = out.replace(/[*#_`~|]/g, " ");
 
-    // FIX PARAGRAF: ENTER 1 / 2 / 5 BARIS = 1 SPASI, NGGAK ADA JEDA
-    out = out.replace(/\r\n/g, "\n");
-    out = out.replace(/\r/g, "\n");
-    out = out.replace(/\n+/g, " ");
-    out = out.replace(/[ \t]+/g, " ");
+    // RATAIN SEMUA JADI 1 PARAGRAF - enter / spasi ganda / baris kosong = 1 spasi
     out = out.replace(/\s+/g, " ").trim();
     out = out.replace(/\.{2,}/g, ".");
     out = out.replace(/\s+,\s+/g, ", ");
@@ -136,29 +125,10 @@ function cleanTextForSpeech(text) {
     return out.slice(0, 8000);
 }
 
-function splitToSentences(text) {
-    const cleaned = cleanTextForSpeech(text);
-    const sentences = cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [cleaned];
-    const chunks = [];
-    let current = "";
-    sentences.forEach(s => {
-        s = s.trim();
-        if (!s) return;
-        if ((current + " " + s).length > 500) {
-            if (current) chunks.push(current);
-            current = s;
-        } else {
-            current = current ? current + " " + s : s;
-        }
-    });
-    if (current) chunks.push(current);
-    return chunks;
-}
-
 function startSpeechKeepAlive() {
     stopSpeechKeepAlive();
     speechResumeTimer = setInterval(() => {
-        if (isSpeakingQueue && "speechSynthesis" in window) {
+        if (currentUtterance && "speechSynthesis" in window) {
             try { window.speechSynthesis.resume(); } catch(e) {}
         }
     }, 2500);
@@ -169,8 +139,6 @@ function stopSpeechKeepAlive() {
 }
 
 function stopSpeaking() {
-    speechQueue = [];
-    isSpeakingQueue = false;
     stopSpeechKeepAlive();
     if (currentUtterance) {
         try { window.speechSynthesis.cancel(); } catch(e) {}
@@ -186,29 +154,25 @@ function stopSpeaking() {
     currentSpeakingButton = null;
 }
 
-function getNewsPause(lastChunk) {
-    if (!lastChunk) return 30;
-    const t = lastChunk.trim();
-    if (t.endsWith(".")) return 80;
-    if (t.endsWith("?") || t.endsWith("!")) return 80;
-    if (t.endsWith(",")) return 40;
-    if (t.endsWith(";") || t.endsWith(":")) return 50;
-    return 30;
-}
-
-function playNextChunk(button, lastChunk = "") {
-    if (speechQueue.length === 0) {
-        isSpeakingQueue = false;
-        stopSpeechKeepAlive();
-        if (button) {
-            button.classList.remove("is-speaking");
-            if (button.dataset.originalHtml) button.innerHTML = button.dataset.originalHtml;
-            if (currentSpeakingButton === button) currentSpeakingButton = null;
-        }
+function speakTextEnglish(rawText, button) {
+    if (!("speechSynthesis" in window)) {
+        alert("Browser HP kamu tidak mendukung suara. Coba pakai Chrome terbaru.");
         return;
     }
-    const chunk = speechQueue.shift();
-    const utterance = new SpeechSynthesisUtterance(chunk);
+    try { window.speechSynthesis.getVoices(); } catch(e) {}
+    stopSpeaking();
+    const cleaned = cleanTextForSpeech(rawText);
+    if (!cleaned) return;
+    if (button) {
+        if (!button.dataset.originalHtml) button.dataset.originalHtml = button.innerHTML;
+        button.classList.add("is-speaking");
+        currentSpeakingButton = button;
+    }
+    // ===== 1 UTTERANCE AJA, NGGAK DIPOTONG-POTONG =====
+    // Ini kuncinya bro: kalau dipotong, tiap potongan ada jeda.
+    // Kalau 1x ngomong, mesinnya nggak ada jeda antar potongan sama sekali.
+    // Garis ___ + enter kosong udah dibuang di cleanTextForSpeech, jadi nggak ada yang bikin diam.
+    const utterance = new SpeechSynthesisUtterance(cleaned);
     utterance.lang = "en-US";
     utterance.rate = 0.95;
     utterance.pitch = 1.05;
@@ -222,32 +186,24 @@ function playNextChunk(button, lastChunk = "") {
     } catch(e) {}
     currentUtterance = utterance;
     utterance.onend = () => {
-        const pause = getNewsPause(chunk);
-        setTimeout(() => { playNextChunk(button, chunk); }, pause);
+        stopSpeechKeepAlive();
+        currentUtterance = null;
+        if (button) {
+            button.classList.remove("is-speaking");
+            if (button.dataset.originalHtml) button.innerHTML = button.dataset.originalHtml;
+            if (currentSpeakingButton === button) currentSpeakingButton = null;
+        }
     };
     utterance.onerror = () => {
-        setTimeout(() => { playNextChunk(button, chunk); }, 30);
+        stopSpeechKeepAlive();
+        currentUtterance = null;
+        if (button) {
+            button.classList.remove("is-speaking");
+            if (button.dataset.originalHtml) button.innerHTML = button.dataset.originalHtml;
+        }
     };
-    window.speechSynthesis.speak(utterance);
-}
-
-function speakTextEnglish(rawText, button) {
-    if (!("speechSynthesis" in window)) {
-        alert("Browser HP kamu tidak mendukung suara. Coba pakai Chrome terbaru.");
-        return;
-    }
-    try { window.speechSynthesis.getVoices(); } catch(e) {}
-    stopSpeaking();
-    speechQueue = splitToSentences(rawText);
-    if (speechQueue.length === 0) return;
-    if (button) {
-        if (!button.dataset.originalHtml) button.dataset.originalHtml = button.innerHTML;
-        button.classList.add("is-speaking");
-        currentSpeakingButton = button;
-    }
-    isSpeakingQueue = true;
     startSpeechKeepAlive();
-    playNextChunk(button);
+    window.speechSynthesis.speak(utterance);
 }
 
 async function speakEnglish(originalText, button) {
@@ -443,17 +399,9 @@ function stopAwayTimer() {
 async function autoLogoutAway() {
     if (isLoggingOut) return;
     if (isAccountModalOpen()) { clearAwayTimer(); return; }
-    // FIX LOGOUT: Jangan pakai hasFocus lagi, itu yang bikin ke-logout pas masih di web
-    // Cek 2 hal aja yang beneran valid:
-    // 1. Tab masih hidden / beneran ditinggal
-    // 2. User udah nggak ada aktivitas 60 detik
     if (!document.hidden) { clearAwayTimer(); return; }
     const idleTime = Date.now() - lastActivityTime;
-    if (idleTime < AWAY_LOGOUT_MS) {
-        // Masih ada aktivitas barusan, berarti masih di web, BATAL logout
-        clearAwayTimer();
-        return;
-    }
+    if (idleTime < AWAY_LOGOUT_MS) { clearAwayTimer(); return; }
     if (document.activeElement === messageInput) { clearAwayTimer(); return; }
     isLoggingOut = true; clearAwayTimer();
     const csrfToken = getCSRFToken();
@@ -477,11 +425,9 @@ function initializeAwayLogout() {
     });
     window.addEventListener("focus", () => { markActivity(); });
     window.addEventListener("pageshow", () => { markActivity(); });
-    // Semua aktivitas di DALAM web = update waktu terakhir + batalin timer
     ["keydown", "keyup", "input", "click", "touchstart", "touchend", "scroll", "mousemove", "wheel"].forEach(evt => {
         document.addEventListener(evt, () => { markActivity(); }, { passive: true });
     });
-    // TIDAK ADA window blur - blur yang bikin logout pas lagi ngetik
 }
 
 function initializeProfessorMode() {
