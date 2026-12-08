@@ -52,6 +52,7 @@ let isLoggingOut = false;
 let initializationStarted = false;
 let awayTimer = null;
 let awayStartTime = 0;
+let hiddenSince = 0;
 let lastActivityTime = Date.now();
 let lastSpeakerClickTime = 0;
 let currentChatController = null;
@@ -126,7 +127,6 @@ function stopSpeechKeepAlive() {
 }
 
 function stopSpeaking() {
-    // FIX LOGOUT: Klik stop = aktivitas, BATALIN logout
     lastSpeakerClickTime = Date.now();
     lastActivityTime = Date.now();
     clearAwayTimer();
@@ -150,13 +150,11 @@ function speakTextEnglish(rawText, button) {
         alert("Browser HP kamu tidak mendukung suara. Coba pakai Chrome terbaru.");
         return;
     }
-    // FIX LOGOUT: Klik speaker = aktivitas, BATALIN logout
     lastSpeakerClickTime = Date.now();
     lastActivityTime = Date.now();
     clearAwayTimer();
     try { window.speechSynthesis.getVoices(); } catch(e) {}
     stopSpeaking();
-    // stopSpeaking di atas nge-reset timer, tapi kita set lagi biar aman
     lastSpeakerClickTime = Date.now();
     lastActivityTime = Date.now();
     clearAwayTimer();
@@ -206,7 +204,6 @@ function speakTextEnglish(rawText, button) {
 }
 
 async function speakEnglish(originalText, button) {
-    // FIX LOGOUT: Klik speaker langsung batalin timer logout
     lastSpeakerClickTime = Date.now();
     lastActivityTime = Date.now();
     clearAwayTimer();
@@ -311,8 +308,10 @@ async function apiRequest(url, options = {}) {
         throw new Error("Tidak dapat terhubung ke server April GPT. Periksa koneksi Flask.");
     }
     if (response.status === 401) {
-        window.location.replace("/login");
-        throw new Error("Sesi login berakhir. Silakan login kembali.");
+        if (url === API.me) {
+            window.location.replace("/login");
+        }
+        throw new Error("Sesi login berakhir. Silakan muat ulang halaman dan login kembali.");
     }
     const data = await readResponseData(response);
     if (response.status === 403) throw new Error(data.error || data.message || "Permintaan ditolak. Token keamanan tidak valid atau kedaluwarsa. Muat ulang halaman.");
@@ -382,38 +381,55 @@ function isAccountModalOpen() {
 
 function markActivity() {
     lastActivityTime = Date.now();
+    // Kalau user balik / aktif, reset hiddenSince juga
+    // Jadi timer lama nggak kehitung lagi
     clearAwayTimer();
 }
 
+// ===== AUTO LOGOUT: CUMA KALAU BENERAN NINGGALIN BROWSER BUKA APLIKASI LAIN =====
 function startAwayTimer() {
     if (isLoggingOut) return;
     if (awayTimer) return;
     if (isAccountModalOpen()) return;
+    // Syarat 1: Harus beneran hidden. Kalau masih kelihatan / keyboard kebuka, JANGAN mulai.
+    // Keyboard kebuka itu document.hidden = false, jadi aman.
     if (!document.hidden) return;
-    // JANGAN mulai timer kalau lagi ngomong / baru klik speaker
+    // Syarat 2: Jangan mulai kalau lagi ngomong / translate
     if (currentUtterance) return;
+    if (isTranslating) return;
     if (Date.now() - lastSpeakerClickTime < AWAY_LOGOUT_MS) return;
+    // Catat kapan mulai hidden
+    if (!hiddenSince) hiddenSince = Date.now();
     awayStartTime = Date.now();
     awayTimer = setTimeout(() => { autoLogoutAway(); }, AWAY_LOGOUT_MS);
 }
 
 function stopAwayTimer() {
-    if (!awayTimer) return;
     clearAwayTimer();
+    hiddenSince = 0;
 }
 
 async function autoLogoutAway() {
+    clearAwayTimer();
     if (isLoggingOut) return;
-    if (isAccountModalOpen()) { clearAwayTimer(); return; }
-    if (!document.hidden) { clearAwayTimer(); return; }
-    // ===== KUNCI UTAMA: LAGI NGOMONG / BARU KLIK SPEAKER / STOP = JANGAN LOGOUT =====
-    if (currentUtterance) { clearAwayTimer(); return; }
-    if (isTranslating) { clearAwayTimer(); return; }
-    if (Date.now() - lastSpeakerClickTime < AWAY_LOGOUT_MS) { clearAwayTimer(); return; }
+    if (isAccountModalOpen()) return;
+    // CEK ULANG 3 SYARAT, HARUS LOLOS SEMUA BARU LOGOUT:
+    // 1. Masih hidden? Kalau udah balik ke browser, BATAL.
+    if (!document.hidden) { hiddenSince = 0; return; }
+    // 2. Hidden-nya udah 60 detik terus-terusan? Kalau baru hidden sebentar, BATAL.
+    // Ini yang bedain "pindah aplikasi sebentar" vs "beneran ninggalin browser"
+    const hiddenDuration = hiddenSince ? (Date.now() - hiddenSince) : 0;
+    if (hiddenDuration < AWAY_LOGOUT_MS) { return; }
+    // 3. Nggak ada aktivitas 60 detik? Kalau baru ngetik / klik speaker, BATAL.
     const idleTime = Date.now() - lastActivityTime;
-    if (idleTime < AWAY_LOGOUT_MS) { clearAwayTimer(); return; }
-    if (document.activeElement === messageInput) { clearAwayTimer(); return; }
-    isLoggingOut = true; clearAwayTimer();
+    if (idleTime < AWAY_LOGOUT_MS) return;
+    if (Date.now() - lastSpeakerClickTime < AWAY_LOGOUT_MS) return;
+    // 4. Lagi ngomong / translate? BATAL.
+    if (currentUtterance) return;
+    if (isTranslating) return;
+    if (document.activeElement === messageInput) return;
+    // Lolos semua = beneran ninggalin browser buka aplikasi lain 60 detik -> baru logout
+    isLoggingOut = true;
     const csrfToken = getCSRFToken();
     try {
         if (csrfToken) {
@@ -430,14 +446,25 @@ async function autoLogoutAway() {
 
 function initializeAwayLogout() {
     document.addEventListener("visibilitychange", () => {
-        if (document.hidden) { startAwayTimer(); }
-        else { markActivity(); }
+        if (document.hidden) {
+            // Baru ninggalin browser -> catat waktu + mulai timer
+            hiddenSince = Date.now();
+            startAwayTimer();
+        } else {
+            // Balik lagi ke browser -> batalin semua, reset hiddenSince
+            hiddenSince = 0;
+            markActivity();
+        }
     });
-    window.addEventListener("focus", () => { markActivity(); });
-    window.addEventListener("pageshow", () => { markActivity(); });
+    window.addEventListener("focus", () => { hiddenSince = 0; markActivity(); });
+    window.addEventListener("pageshow", () => { hiddenSince = 0; markActivity(); });
+    // Semua aktivitas di DALAM browser = batalin timer
+    // Ngetik, klik, sentuh, scroll, klik speaker = masih di dalam browser
     ["keydown", "keyup", "input", "click", "touchstart", "touchend", "scroll", "mousemove", "wheel"].forEach(evt => {
         document.addEventListener(evt, () => { markActivity(); }, { passive: true });
     });
+    // TIDAK ADA window blur - blur itu yang bikin logout pas keyboard kebuka
+    // Keyboard kebuka = document.hidden tetap false, jadi nggak akan logout
 }
 
 function initializeProfessorMode() {
