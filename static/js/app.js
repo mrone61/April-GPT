@@ -57,7 +57,7 @@ let deleteOtpCountdown = null;
 let deleteOtpSecondsLeft = 0;
 let isDeletingAccount = false;
 
-// ===== SPEAKER - PENYIAR BERITA - FIX ENTER 1 BARIS / 2 BARIS =====
+// ===== SPEAKER - PENYIAR BERITA - FIX JEDA PARAGRAF =====
 let currentSpeakingButton = null;
 let isTranslating = false;
 let speechQueue = [];
@@ -82,7 +82,7 @@ function cleanTextForSpeech(text) {
     out = out.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
     out = out.replace(/https?:\/\/\S+/g, " ");
 
-    // HAPUS BULLET & MINUS - BIAR NGGAK DIBACA "MINUS"
+    // HAPUS BULLET & MINUS
     out = out.split("\n").map(line => {
         let l = line.trim();
         l = l.replace(/^[-*•+\u2013\u2014\u2022]\s+/, "");
@@ -96,15 +96,12 @@ function cleanTextForSpeech(text) {
     out = out.replace(/\s*[-_\u2013\u2014]\s*/g, " ");
     out = out.replace(/[*#_`~|]/g, " ");
 
-    // ===== FIX UTAMA: ENTER 1 BARIS / 2 BARIS / 10 BARIS = JADI 1 SPASI AJA =====
-    // Ini yang kamu maksud bro:
-    // "Sysvshbd\n\n\nAtau dua baris" -> "Sysvshbd Atau dua baris"
-    // Jadi NGGAK ADA LAGI jeda lama gara-gara enter ke bawah
+    // ===== FIX PARAGRAF: ENTER 1 BARIS / 2 BARIS / JARAK PARAGRAF = 1 SPASI =====
+    // "ditemani sama April GPT.\n\n\nTapi ingat ya" -> "ditemani sama April GPT. Tapi ingat ya"
+    // Jadi ganti paragraf NGGAK ADA jeda tambahan, cuma jeda titik aja
     out = out.replace(/\r\n/g, "\n");
     out = out.replace(/\r/g, "\n");
-    // Semua enter beruntun, mau 1, 2, 5 baris, hajar jadi 1 spasi
     out = out.replace(/\n+/g, " ");
-    // Semua spasi beruntun, tab, spasi ganda, hajar jadi 1 spasi
     out = out.replace(/[ \t]+/g, " ");
     out = out.replace(/\s+/g, " ").trim();
 
@@ -119,14 +116,16 @@ function cleanTextForSpeech(text) {
 
 function splitToSentences(text) {
     const cleaned = cleanTextForSpeech(text);
-    // Udah nggak ada \n lagi di sini, jadi 100% mengalir kayak penyiar
     const sentences = cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [cleaned];
     const chunks = [];
     let current = "";
     sentences.forEach(s => {
         s = s.trim();
         if (!s) return;
-        if ((current + " " + s).length > 220) {
+        // FIX: Potongan diperbesar jadi 500 karakter
+        // 1 paragraf contoh kamu itu cuma 400 karakter, jadi masuk 1x ngomong, nggak kepotong
+        // Makanya nggak ada jeda antar potongan lagi
+        if ((current + " " + s).length > 500) {
             if (current) chunks.push(current);
             current = s;
         } else {
@@ -169,13 +168,15 @@ function stopSpeaking() {
 }
 
 function getNewsPause(lastChunk) {
-    if (!lastChunk) return 40;
+    if (!lastChunk) return 30;
     const t = lastChunk.trim();
-    if (t.endsWith(".")) return 220;
-    if (t.endsWith("?") || t.endsWith("!")) return 220;
-    if (t.endsWith(",")) return 110;
-    if (t.endsWith(";") || t.endsWith(":")) return 140;
-    return 40;
+    // FIX: Jeda dipangkas total biar kayak penyiar berita beneran
+    // Titik cuma 80ms, bukan 220ms lagi - sekedar napas
+    if (t.endsWith(".")) return 80;
+    if (t.endsWith("?") || t.endsWith("!")) return 80;
+    if (t.endsWith(",")) return 40;
+    if (t.endsWith(";") || t.endsWith(":")) return 50;
+    return 30;
 }
 
 function playNextChunk(button, lastChunk = "") {
@@ -192,7 +193,7 @@ function playNextChunk(button, lastChunk = "") {
     const chunk = speechQueue.shift();
     const utterance = new SpeechSynthesisUtterance(chunk);
     utterance.lang = "en-US";
-    utterance.rate = 0.92;
+    utterance.rate = 0.95;
     utterance.pitch = 1.05;
     utterance.volume = 1;
     try {
@@ -208,7 +209,7 @@ function playNextChunk(button, lastChunk = "") {
         setTimeout(() => { playNextChunk(button, chunk); }, pause);
     };
     utterance.onerror = () => {
-        setTimeout(() => { playNextChunk(button, chunk); }, 40);
+        setTimeout(() => { playNextChunk(button, chunk); }, 30);
     };
     window.speechSynthesis.speak(utterance);
 }
