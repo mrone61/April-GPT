@@ -61,11 +61,13 @@ let deleteOtpCountdown = null;
 let deleteOtpSecondsLeft = 0;
 let isDeletingAccount = false;
 
-// ===== SPEAKER - 1x NGOMONG LANGSUNG =====
+// ===== SPEAKER - PELAN & NGGAK PUTUS-PUTUS =====
 let currentSpeakingButton = null;
 let isTranslating = false;
 let currentUtterance = null;
-let speechResumeTimer = null;
+let speechQueue = [];
+let speechQueueIndex = 0;
+let isSpeakingQueue = false;
 const SPEAKER_ICON = '<i class="fa-solid fa-volume-high"></i>';
 const STOP_ICON = '<i class="fa-solid fa-stop"></i>';
 const LOADING_ICON = '<i class="fa-solid fa-spinner fa-spin"></i>';
@@ -114,28 +116,14 @@ function cleanTextForSpeech(text) {
     return out.slice(0, 8000);
 }
 
-function startSpeechKeepAlive() {
-    stopSpeechKeepAlive();
-    speechResumeTimer = setInterval(() => {
-        if (currentUtterance && "speechSynthesis" in window) {
-            try { window.speechSynthesis.resume(); } catch(e) {}
-        }
-    }, 2500);
-}
-
-function stopSpeechKeepAlive() {
-    if (speechResumeTimer) { clearInterval(speechResumeTimer); speechResumeTimer = null; }
-}
-
 function stopSpeaking() {
     lastSpeakerClickTime = Date.now();
     lastActivityTime = Date.now();
     clearAwayTimer();
-    stopSpeechKeepAlive();
-    if (currentUtterance) {
-        try { window.speechSynthesis.cancel(); } catch(e) {}
-        currentUtterance = null;
-    }
+    isSpeakingQueue = false;
+    speechQueue = [];
+    speechQueueIndex = 0;
+    currentUtterance = null;
     if ("speechSynthesis" in window) {
         try { window.speechSynthesis.cancel(); } catch(e) {}
     }
@@ -144,6 +132,46 @@ function stopSpeaking() {
         if (b.dataset.originalHtml) b.innerHTML = b.dataset.originalHtml;
     });
     currentSpeakingButton = null;
+}
+
+function speakNextChunk(button) {
+    if (!isSpeakingQueue) return;
+    if (speechQueueIndex >= speechQueue.length) {
+        isSpeakingQueue = false;
+        currentUtterance = null;
+        lastActivityTime = Date.now();
+        clearAwayTimer();
+        if (button) {
+            button.classList.remove("is-speaking");
+            if (button.dataset.originalHtml) button.innerHTML = button.dataset.originalHtml;
+            if (currentSpeakingButton === button) currentSpeakingButton = null;
+        }
+        return;
+    }
+    const chunk = speechQueue[speechQueueIndex];
+    speechQueueIndex++;
+    const utterance = new SpeechSynthesisUtterance(chunk);
+    utterance.lang = "en-US";
+    utterance.rate = 0.78;
+    utterance.pitch = 1.0;
+    utterance.volume = 1;
+    try {
+        const voices = window.speechSynthesis.getVoices() || [];
+        const voice = voices.find(v => v.lang && v.lang.toLowerCase() === "en-us" && v.name.toLowerCase().includes("natural")) ||
+                      voices.find(v => v.lang && v.lang.toLowerCase() === "en-us") ||
+                      voices.find(v => v.lang && v.lang.toLowerCase().startsWith("en")) || null;
+        if (voice) utterance.voice = voice;
+    } catch(e) {}
+    currentUtterance = utterance;
+    utterance.onend = () => {
+        if (!isSpeakingQueue) return;
+        setTimeout(() => { speakNextChunk(button); }, 150);
+    };
+    utterance.onerror = () => {
+        if (!isSpeakingQueue) return;
+        setTimeout(() => { speakNextChunk(button); }, 150);
+    };
+    window.speechSynthesis.speak(utterance);
 }
 
 function speakTextEnglish(rawText, button) {
@@ -166,42 +194,20 @@ function speakTextEnglish(rawText, button) {
         button.classList.add("is-speaking");
         currentSpeakingButton = button;
     }
-    const utterance = new SpeechSynthesisUtterance(cleaned);
-    utterance.lang = "en-US";
-    utterance.rate = 0.95;
-    utterance.pitch = 1.05;
-    utterance.volume = 1;
-    try {
-        const voices = window.speechSynthesis.getVoices() || [];
-        const voice = voices.find(v => v.lang && v.lang.toLowerCase() === "en-us" && v.name.toLowerCase().includes("natural")) ||
-                      voices.find(v => v.lang && v.lang.toLowerCase() === "en-us") ||
-                      voices.find(v => v.lang && v.lang.toLowerCase().startsWith("en")) || null;
-        if (voice) utterance.voice = voice;
-    } catch(e) {}
-    currentUtterance = utterance;
-    utterance.onend = () => {
-        stopSpeechKeepAlive();
-        currentUtterance = null;
-        lastActivityTime = Date.now();
-        clearAwayTimer();
-        if (button) {
-            button.classList.remove("is-speaking");
-            if (button.dataset.originalHtml) button.innerHTML = button.dataset.originalHtml;
-            if (currentSpeakingButton === button) currentSpeakingButton = null;
+    let chunks = cleaned.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [cleaned];
+    chunks = chunks.map(c => c.trim()).filter(c => c.length > 0);
+    let finalChunks = [];
+    chunks.forEach(c => {
+        if (c.length <= 180) finalChunks.push(c);
+        else {
+            let parts = c.match(/.{1,180}(\s|$)/g) || [c];
+            parts.forEach(p => { if (p.trim()) finalChunks.push(p.trim()); });
         }
-    };
-    utterance.onerror = () => {
-        stopSpeechKeepAlive();
-        currentUtterance = null;
-        lastActivityTime = Date.now();
-        clearAwayTimer();
-        if (button) {
-            button.classList.remove("is-speaking");
-            if (button.dataset.originalHtml) button.innerHTML = button.dataset.originalHtml;
-        }
-    };
-    startSpeechKeepAlive();
-    window.speechSynthesis.speak(utterance);
+    });
+    speechQueue = finalChunks;
+    speechQueueIndex = 0;
+    isSpeakingQueue = true;
+    speakNextChunk(button);
 }
 
 async function speakEnglish(originalText, button) {
@@ -225,8 +231,6 @@ async function speakEnglish(originalText, button) {
         console.error("TRANSLATE ERROR, LANGSUNG NGOMONG PAKAI TEKS ASLI:", error);
         if (button) { button.disabled = false; button.innerHTML = button.dataset.originalHtml; }
         isTranslating = false;
-        // FIX SPEAKER: Jangan alert "Gagal menerjemahkan", langsung ngomong aja pakai teks asli
-        // Biar nggak ada lagi "Terjadi kesalahan pada sisi server" pas pencet speaker
         speakTextEnglish(originalText, button);
     }
 }
