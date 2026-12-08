@@ -81,8 +81,6 @@ function cleanTextForSpeech(text) {
     out = out.replace(/^>\s+/gm, "");
     out = out.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
     out = out.replace(/https?:\/\/\S+/g, " ");
-
-    // HAPUS BULLET & MINUS
     out = out.split("\n").map(line => {
         let l = line.trim();
         l = l.replace(/^[-*•+\u2013\u2014\u2022]\s+/, "");
@@ -95,16 +93,11 @@ function cleanTextForSpeech(text) {
     out = out.replace(/(\d+)\s*\u2014\s*(\d+)/g, "$1 to $2");
     out = out.replace(/\s*[-_\u2013\u2014]\s*/g, " ");
     out = out.replace(/[*#_`~|]/g, " ");
-
-    // ===== FIX PARAGRAF: ENTER 1 BARIS / 2 BARIS / JARAK PARAGRAF = 1 SPASI =====
-    // "ditemani sama April GPT.\n\n\nTapi ingat ya" -> "ditemani sama April GPT. Tapi ingat ya"
-    // Jadi ganti paragraf NGGAK ADA jeda tambahan, cuma jeda titik aja
     out = out.replace(/\r\n/g, "\n");
     out = out.replace(/\r/g, "\n");
     out = out.replace(/\n+/g, " ");
     out = out.replace(/[ \t]+/g, " ");
     out = out.replace(/\s+/g, " ").trim();
-
     out = out.replace(/\.{2,}/g, ".");
     out = out.replace(/\s+,\s+/g, ", ");
     out = out.replace(/\s+\.\s+/g, ". ");
@@ -122,9 +115,6 @@ function splitToSentences(text) {
     sentences.forEach(s => {
         s = s.trim();
         if (!s) return;
-        // FIX: Potongan diperbesar jadi 500 karakter
-        // 1 paragraf contoh kamu itu cuma 400 karakter, jadi masuk 1x ngomong, nggak kepotong
-        // Makanya nggak ada jeda antar potongan lagi
         if ((current + " " + s).length > 500) {
             if (current) chunks.push(current);
             current = s;
@@ -170,8 +160,6 @@ function stopSpeaking() {
 function getNewsPause(lastChunk) {
     if (!lastChunk) return 30;
     const t = lastChunk.trim();
-    // FIX: Jeda dipangkas total biar kayak penyiar berita beneran
-    // Titik cuma 80ms, bukan 220ms lagi - sekedar napas
     if (t.endsWith(".")) return 80;
     if (t.endsWith("?") || t.endsWith("!")) return 80;
     if (t.endsWith(",")) return 40;
@@ -404,10 +392,14 @@ function isAccountModalOpen() {
     return !!(deleteOpen || settingsOpen);
 }
 
+// ===== FIX AUTO LOGOUT: CUMA KALAU BENERAN NINGGALIN WEB =====
 function startAwayTimer() {
     if (isLoggingOut) return;
     if (awayTimer) return;
     if (isAccountModalOpen()) return;
+    // FIX UTAMA: Cuma jalan kalau tab beneran hidden / ditinggal
+    // Kalau masih kelihatan / masih ngetik, JANGAN jalan
+    if (!document.hidden) return;
     awayStartTime = Date.now();
     awayTimer = setTimeout(() => { autoLogoutAway(); }, AWAY_LOGOUT_MS);
 }
@@ -417,10 +409,25 @@ function stopAwayTimer() {
     clearAwayTimer();
 }
 
+function cancelAwayIfBack() {
+    // Kalau user balik / ngetik / sentuh layar, batalin logout
+    if (!document.hidden) {
+        clearAwayTimer();
+    }
+}
+
 async function autoLogoutAway() {
     if (isLoggingOut) return;
     if (isAccountModalOpen()) { clearAwayTimer(); return; }
-    if (!document.hidden && document.hasFocus()) { clearAwayTimer(); return; }
+    // FIX: Double check - kalau ternyata user udah balik / lagi ngetik, BATAL
+    if (!document.hidden) { clearAwayTimer(); return; }
+    // Kalau input lagi fokus / lagi ngetik, BATAL - berarti masih di dalam web
+    if (document.activeElement === messageInput) { clearAwayTimer(); return; }
+    if (document.hasFocus()) {
+        // Kalau masih fokus, jangan logout, mungkin cuma keyboard yang buka-tutup
+        clearAwayTimer();
+        return;
+    }
     isLoggingOut = true; clearAwayTimer();
     const csrfToken = getCSRFToken();
     try {
@@ -437,10 +444,21 @@ async function autoLogoutAway() {
 }
 
 function initializeAwayLogout() {
-    document.addEventListener("visibilitychange", () => { if (document.hidden) { startAwayTimer(); } else { stopAwayTimer(); } });
-    window.addEventListener("blur", () => { startAwayTimer(); });
+    // HANYA visibilitychange yang dipakai - ini yang beneran tandain user ninggalin tab
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) { startAwayTimer(); }
+        else { stopAwayTimer(); cancelAwayIfBack(); }
+    });
+    // Balik ke web = batalin timer
     window.addEventListener("focus", () => { stopAwayTimer(); });
     window.addEventListener("pageshow", () => { stopAwayTimer(); });
+    // FIX: Semua aktivitas di DALAM web = batalin timer, JANGAN logout
+    // Ngetik, klik, sentuh, scroll = berarti masih di dalam web
+    ["keydown", "keyup", "input", "click", "touchstart", "touchend", "scroll", "mousemove"].forEach(evt => {
+        document.addEventListener(evt, () => { stopAwayTimer(); }, { passive: true });
+    });
+    // JANGAN pakai window blur lagi - blur itu yang bikin ke-logout pas lagi ngetik
+    // karena keyboard HP bikin blur sesaat
 }
 
 function initializeProfessorMode() {
