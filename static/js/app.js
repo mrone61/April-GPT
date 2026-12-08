@@ -53,12 +53,13 @@ let initializationStarted = false;
 let awayTimer = null;
 let awayStartTime = 0;
 let lastActivityTime = Date.now();
+let lastSpeakerClickTime = 0;
 let currentChatController = null;
 let deleteOtpCountdown = null;
 let deleteOtpSecondsLeft = 0;
 let isDeletingAccount = false;
 
-// ===== SPEAKER - 1x NGOMONG LANGSUNG, NGGAK ADA POTONGAN, NGGAK ADA JEDA LAMA =====
+// ===== SPEAKER - 1x NGOMONG LANGSUNG =====
 let currentSpeakingButton = null;
 let isTranslating = false;
 let currentUtterance = null;
@@ -70,11 +71,6 @@ const LOADING_ICON = '<i class="fa-solid fa-spinner fa-spin"></i>';
 function cleanTextForSpeech(text) {
     if (!text) return "";
     let out = String(text);
-
-    // ===== HAJAR PALING AWAL: GARIS ___ / --- / === / enter kosong =====
-    // Ini yang bikin diam lama di contoh kamu:
-    // "________________________________\n\n\nIni anjing"
-    // Langsung hajar di baris pertama, sebelum diapa-apain
     out = out.replace(/_{2,}/g, " ");
     out = out.replace(/-{3,}/g, " ");
     out = out.replace(/={3,}/g, " ");
@@ -82,7 +78,6 @@ function cleanTextForSpeech(text) {
     out = out.replace(/_{1,}/g, " ");
     out = out.replace(/[\r\n]+/g, " ");
     out = out.replace(/\s+/g, " ");
-
     out = cleanLatex(out);
     out = out.replace(/```[\s\S]*?```/g, " ");
     out = out.replace(/`([^`]+)`/g, "$1");
@@ -94,26 +89,18 @@ function cleanTextForSpeech(text) {
     out = out.replace(/^>\s+/gm, "");
     out = out.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
     out = out.replace(/https?:\/\/\S+/g, " ");
-
-    // FIX EMOJI - hapus total
     out = out.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2B50}-\u{2B55}\u{200D}\u{FE0F}\u{00A9}\u{00AE}\u{203C}\u{2049}\u{2122}\u{2139}\u{2194}-\u{21AA}\u{231A}-\u{231B}\u{2328}\u{23CF}\u{23E9}-\u{23F3}\u{23FD}\u{24C2}\u{25AA}-\u{25AB}\u{25B6}\u{25C0}\u{25FB}-\u{25FE}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu, "");
     out = out.replace(/\uFE0F/g, "");
     out = out.replace(/[\u{1F1E6}-\u{1F1FF}]{2}/gu, "");
     out = out.replace(/[:;]-?[)D(|Pp]/g, " ");
-
-    // HAJAR LAGI garis yang masih nyangkut di tengah
     out = out.replace(/[_=\-—–]{2,}/g, " ");
     out = out.replace(/_{1,}/g, " ");
     out = out.replace(/-{2,}/g, " ");
     out = out.replace(/={2,}/g, " ");
-
-    // HAPUS BULLET & MINUS
     out = out.split(" ").map(w => w.trim()).filter(w => w.length > 0).join(" ");
     out = out.replace(/(\d+)\s*-\s*(\d+)/g, "$1 to $2");
     out = out.replace(/\s*[-_\u2013\u2014]\s*/g, " ");
     out = out.replace(/[*#_`~|]/g, " ");
-
-    // RATAIN SEMUA JADI 1 PARAGRAF - enter / spasi ganda / baris kosong = 1 spasi
     out = out.replace(/\s+/g, " ").trim();
     out = out.replace(/\.{2,}/g, ".");
     out = out.replace(/\s+,\s+/g, ", ");
@@ -139,6 +126,10 @@ function stopSpeechKeepAlive() {
 }
 
 function stopSpeaking() {
+    // FIX LOGOUT: Klik stop = aktivitas, BATALIN logout
+    lastSpeakerClickTime = Date.now();
+    lastActivityTime = Date.now();
+    clearAwayTimer();
     stopSpeechKeepAlive();
     if (currentUtterance) {
         try { window.speechSynthesis.cancel(); } catch(e) {}
@@ -159,8 +150,16 @@ function speakTextEnglish(rawText, button) {
         alert("Browser HP kamu tidak mendukung suara. Coba pakai Chrome terbaru.");
         return;
     }
+    // FIX LOGOUT: Klik speaker = aktivitas, BATALIN logout
+    lastSpeakerClickTime = Date.now();
+    lastActivityTime = Date.now();
+    clearAwayTimer();
     try { window.speechSynthesis.getVoices(); } catch(e) {}
     stopSpeaking();
+    // stopSpeaking di atas nge-reset timer, tapi kita set lagi biar aman
+    lastSpeakerClickTime = Date.now();
+    lastActivityTime = Date.now();
+    clearAwayTimer();
     const cleaned = cleanTextForSpeech(rawText);
     if (!cleaned) return;
     if (button) {
@@ -168,10 +167,6 @@ function speakTextEnglish(rawText, button) {
         button.classList.add("is-speaking");
         currentSpeakingButton = button;
     }
-    // ===== 1 UTTERANCE AJA, NGGAK DIPOTONG-POTONG =====
-    // Ini kuncinya bro: kalau dipotong, tiap potongan ada jeda.
-    // Kalau 1x ngomong, mesinnya nggak ada jeda antar potongan sama sekali.
-    // Garis ___ + enter kosong udah dibuang di cleanTextForSpeech, jadi nggak ada yang bikin diam.
     const utterance = new SpeechSynthesisUtterance(cleaned);
     utterance.lang = "en-US";
     utterance.rate = 0.95;
@@ -188,6 +183,8 @@ function speakTextEnglish(rawText, button) {
     utterance.onend = () => {
         stopSpeechKeepAlive();
         currentUtterance = null;
+        lastActivityTime = Date.now();
+        clearAwayTimer();
         if (button) {
             button.classList.remove("is-speaking");
             if (button.dataset.originalHtml) button.innerHTML = button.dataset.originalHtml;
@@ -197,6 +194,8 @@ function speakTextEnglish(rawText, button) {
     utterance.onerror = () => {
         stopSpeechKeepAlive();
         currentUtterance = null;
+        lastActivityTime = Date.now();
+        clearAwayTimer();
         if (button) {
             button.classList.remove("is-speaking");
             if (button.dataset.originalHtml) button.innerHTML = button.dataset.originalHtml;
@@ -207,6 +206,10 @@ function speakTextEnglish(rawText, button) {
 }
 
 async function speakEnglish(originalText, button) {
+    // FIX LOGOUT: Klik speaker langsung batalin timer logout
+    lastSpeakerClickTime = Date.now();
+    lastActivityTime = Date.now();
+    clearAwayTimer();
     if (isTranslating) return;
     if (button) {
         if (!button.dataset.originalHtml) button.dataset.originalHtml = button.innerHTML;
@@ -387,6 +390,9 @@ function startAwayTimer() {
     if (awayTimer) return;
     if (isAccountModalOpen()) return;
     if (!document.hidden) return;
+    // JANGAN mulai timer kalau lagi ngomong / baru klik speaker
+    if (currentUtterance) return;
+    if (Date.now() - lastSpeakerClickTime < AWAY_LOGOUT_MS) return;
     awayStartTime = Date.now();
     awayTimer = setTimeout(() => { autoLogoutAway(); }, AWAY_LOGOUT_MS);
 }
@@ -400,6 +406,10 @@ async function autoLogoutAway() {
     if (isLoggingOut) return;
     if (isAccountModalOpen()) { clearAwayTimer(); return; }
     if (!document.hidden) { clearAwayTimer(); return; }
+    // ===== KUNCI UTAMA: LAGI NGOMONG / BARU KLIK SPEAKER / STOP = JANGAN LOGOUT =====
+    if (currentUtterance) { clearAwayTimer(); return; }
+    if (isTranslating) { clearAwayTimer(); return; }
+    if (Date.now() - lastSpeakerClickTime < AWAY_LOGOUT_MS) { clearAwayTimer(); return; }
     const idleTime = Date.now() - lastActivityTime;
     if (idleTime < AWAY_LOGOUT_MS) { clearAwayTimer(); return; }
     if (document.activeElement === messageInput) { clearAwayTimer(); return; }
@@ -562,7 +572,12 @@ function addMessage(role, content, createdAt = null) {
         speakBtn.innerHTML = SPEAKER_ICON;
         speakBtn.title = "Listen in English";
         speakBtn.setAttribute("aria-label", "Listen in English");
-        speakBtn.addEventListener("click", () => { speakEnglish(content, speakBtn); });
+        speakBtn.addEventListener("click", () => {
+            lastSpeakerClickTime = Date.now();
+            lastActivityTime = Date.now();
+            clearAwayTimer();
+            speakEnglish(content, speakBtn);
+        });
         actions.appendChild(speakBtn);
         const stopSpeakBtn = document.createElement("button");
         stopSpeakBtn.type = "button";
@@ -571,7 +586,12 @@ function addMessage(role, content, createdAt = null) {
         stopSpeakBtn.innerHTML = STOP_ICON;
         stopSpeakBtn.title = "Stop audio";
         stopSpeakBtn.setAttribute("aria-label", "Stop audio");
-        stopSpeakBtn.addEventListener("click", () => { stopSpeaking(); });
+        stopSpeakBtn.addEventListener("click", () => {
+            lastSpeakerClickTime = Date.now();
+            lastActivityTime = Date.now();
+            clearAwayTimer();
+            stopSpeaking();
+        });
         actions.appendChild(stopSpeakBtn);
         messageContent.appendChild(actions);
     }
