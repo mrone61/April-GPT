@@ -39,6 +39,7 @@ const API = { chat: "/api/chat", status: "/api/status", me: "/api/me", logout: "
 const STORAGE_PREFIX = "april_gpt_current_conversation_user_";
 const MAX_MESSAGE_LENGTH = 8000;
 const MUTATING_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
+// AUTO LOGOUT TETAP: 1 MENIT NINGGALIN BROWSER = LOGOUT
 const AWAY_LOGOUT_MS = 60 * 1000;
 
 let currentConversationId = null;
@@ -221,10 +222,12 @@ async function speakEnglish(originalText, button) {
         isTranslating = false;
         speakTextEnglish(translated, button);
     } catch (error) {
-        console.error("TRANSLATE ERROR:", error);
+        console.error("TRANSLATE ERROR, LANGSUNG NGOMONG PAKAI TEKS ASLI:", error);
         if (button) { button.disabled = false; button.innerHTML = button.dataset.originalHtml; }
         isTranslating = false;
-        alert("Gagal menerjemahkan: " + error.message);
+        // FIX SPEAKER: Jangan alert "Gagal menerjemahkan", langsung ngomong aja pakai teks asli
+        // Biar nggak ada lagi "Terjadi kesalahan pada sisi server" pas pencet speaker
+        speakTextEnglish(originalText, button);
     }
 }
 
@@ -381,24 +384,18 @@ function isAccountModalOpen() {
 
 function markActivity() {
     lastActivityTime = Date.now();
-    // Kalau user balik / aktif, reset hiddenSince juga
-    // Jadi timer lama nggak kehitung lagi
     clearAwayTimer();
 }
 
-// ===== AUTO LOGOUT: CUMA KALAU BENERAN NINGGALIN BROWSER BUKA APLIKASI LAIN =====
+// ===== AUTO LOGOUT TETAP: CUMA KALAU NINGGALIN BROWSER 1 MENIT =====
 function startAwayTimer() {
     if (isLoggingOut) return;
     if (awayTimer) return;
     if (isAccountModalOpen()) return;
-    // Syarat 1: Harus beneran hidden. Kalau masih kelihatan / keyboard kebuka, JANGAN mulai.
-    // Keyboard kebuka itu document.hidden = false, jadi aman.
     if (!document.hidden) return;
-    // Syarat 2: Jangan mulai kalau lagi ngomong / translate
     if (currentUtterance) return;
     if (isTranslating) return;
     if (Date.now() - lastSpeakerClickTime < AWAY_LOGOUT_MS) return;
-    // Catat kapan mulai hidden
     if (!hiddenSince) hiddenSince = Date.now();
     awayStartTime = Date.now();
     awayTimer = setTimeout(() => { autoLogoutAway(); }, AWAY_LOGOUT_MS);
@@ -413,22 +410,15 @@ async function autoLogoutAway() {
     clearAwayTimer();
     if (isLoggingOut) return;
     if (isAccountModalOpen()) return;
-    // CEK ULANG 3 SYARAT, HARUS LOLOS SEMUA BARU LOGOUT:
-    // 1. Masih hidden? Kalau udah balik ke browser, BATAL.
     if (!document.hidden) { hiddenSince = 0; return; }
-    // 2. Hidden-nya udah 60 detik terus-terusan? Kalau baru hidden sebentar, BATAL.
-    // Ini yang bedain "pindah aplikasi sebentar" vs "beneran ninggalin browser"
     const hiddenDuration = hiddenSince ? (Date.now() - hiddenSince) : 0;
-    if (hiddenDuration < AWAY_LOGOUT_MS) { return; }
-    // 3. Nggak ada aktivitas 60 detik? Kalau baru ngetik / klik speaker, BATAL.
+    if (hiddenDuration < AWAY_LOGOUT_MS) return;
     const idleTime = Date.now() - lastActivityTime;
     if (idleTime < AWAY_LOGOUT_MS) return;
     if (Date.now() - lastSpeakerClickTime < AWAY_LOGOUT_MS) return;
-    // 4. Lagi ngomong / translate? BATAL.
     if (currentUtterance) return;
     if (isTranslating) return;
     if (document.activeElement === messageInput) return;
-    // Lolos semua = beneran ninggalin browser buka aplikasi lain 60 detik -> baru logout
     isLoggingOut = true;
     const csrfToken = getCSRFToken();
     try {
@@ -447,24 +437,18 @@ async function autoLogoutAway() {
 function initializeAwayLogout() {
     document.addEventListener("visibilitychange", () => {
         if (document.hidden) {
-            // Baru ninggalin browser -> catat waktu + mulai timer
             hiddenSince = Date.now();
             startAwayTimer();
         } else {
-            // Balik lagi ke browser -> batalin semua, reset hiddenSince
             hiddenSince = 0;
             markActivity();
         }
     });
     window.addEventListener("focus", () => { hiddenSince = 0; markActivity(); });
     window.addEventListener("pageshow", () => { hiddenSince = 0; markActivity(); });
-    // Semua aktivitas di DALAM browser = batalin timer
-    // Ngetik, klik, sentuh, scroll, klik speaker = masih di dalam browser
     ["keydown", "keyup", "input", "click", "touchstart", "touchend", "scroll", "mousemove", "wheel"].forEach(evt => {
         document.addEventListener(evt, () => { markActivity(); }, { passive: true });
     });
-    // TIDAK ADA window blur - blur itu yang bikin logout pas keyboard kebuka
-    // Keyboard kebuka = document.hidden tetap false, jadi nggak akan logout
 }
 
 function initializeProfessorMode() {
