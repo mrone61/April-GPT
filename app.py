@@ -228,7 +228,7 @@ Jika kamu salah memasukkan kode sebanyak 5 kali, kode akan hangus dan kamu harus
 
 Jika kamu tidak merasa melakukan ini, abaikan email ini.
 
-MR ONE
+Jekson kambu
 Developer
 """
         msg.attach(MIMEText(body, "plain"))
@@ -278,7 +278,7 @@ Jika ini BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di
 
 Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.
 
-MR ONE
+Jekson kambu
 Developer
 """
         html_body = f"""
@@ -296,7 +296,7 @@ Developer
 </table>
 <p>Jika ini memang kamu, abaikan email ini.<br>Jika ini BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di halaman Login.</p>
 <p>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.</p>
-<p style="margin:0; line-height:1.4;">MR ONE<br>Developer</p>
+<p style="margin:0; line-height:1.4;">Jekson kambu<br>Developer</p>
 </body></html>
 """
         msg.attach(MIMEText(plain_body, "plain"))
@@ -344,7 +344,7 @@ Timezone    : {tz}
 
 Silakan login untuk mulai memakai April GPT. Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.
 
-MR ONE
+Jekson kambu
 Developer
 """
         html_body = f"""
@@ -361,7 +361,7 @@ Developer
 <tr><td style="padding: 3px 0; width: 120px;">Timezone</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{tz}</td></tr>
 </table>
 <p>Silakan login untuk mulai memakai April GPT.<br>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.</p>
-<p style="margin:0; line-height:1.4;">MR ONE<br>Developer</p>
+<p style="margin:0; line-height:1.4;">Jekson kambu<br>Developer</p>
 </body></html>
 """
         msg.attach(MIMEText(plain_body, "plain"))
@@ -412,7 +412,7 @@ Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu lewat Lupa 
 
 Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.
 
-MR ONE
+Jekson kambu
 Developer
 """
         html_body = f"""
@@ -430,7 +430,7 @@ Developer
 </table>
 <p>Jika lokasi di atas memang kamu (misal Manado, North Sulawesi), abaikan email ini.<br>Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di halaman Login.</p>
 <p>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.</p>
-<p style="margin:0; line-height:1.4;">MR ONE<br>Developer</p>
+<p style="margin:0; line-height:1.4;">Jekson kambu<br>Developer</p>
 </body></html>
 """
         msg.attach(MIMEText(plain_body, "plain"))
@@ -1342,14 +1342,13 @@ def internal_server_error(error):
 @app.route("/api/translate", methods=["POST"])
 @login_required
 def translate_text():
+    data = request.get_json(silent=True) or {}
+    text = str(data.get("text", "")).strip()
+    if not text:
+        return jsonify({"success": False, "error": "Teks kosong."}), 400
+    if client is None:
+        return jsonify({"success": True, "translated": text}), 200
     try:
-        data = request.get_json(silent=True) or {}
-        text = str(data.get("text", "")).strip()
-        target = str(data.get("target_language", "en")).strip().lower()
-        if not text:
-            return jsonify({"success": False, "error": "Teks kosong."}), 400
-        if client is None:
-            return jsonify({"success": False, "error": "Gemini belum terhubung."}), 503
         prompt = f"Translate the following text to English. Return ONLY the translated text, no explanation:\n\n{text[:8000]}"
         resp = client.models.generate_content(model=Config.AI_MODEL, contents=[types.Content(role="user", parts=[types.Part(text=prompt)])])
         translated = (resp.text or "").strip()
@@ -1357,9 +1356,8 @@ def translate_text():
             translated = text
         return jsonify({"success": True, "translated": translated}), 200
     except Exception as e:
-        print("TRANSLATE ERROR:", e)
-        traceback.print_exc()
-        return jsonify({"success": False, "error": "Gagal menerjemahkan."}), 500
+        print("TRANSLATE GEMINI ERROR, FALLBACK KE TEKS ASLI:", e)
+        return jsonify({"success": True, "translated": text}), 200
 
 if __name__ == "__main__":
     _debug = os.getenv("FLASK_DEBUG", "").lower() == "true"
@@ -1382,7 +1380,7 @@ if __name__ == "__main__":
     print("REGISTER EMAIL : ENABLED - Akun Berhasil Dibuat")
     print("FORGOT PASSWORD: ENABLED - OTP via Email di Login - Cek Email Terdaftar Dulu")
     print("CHANGE PASSWORD DI AKUN: REMOVED - Pakai Lupa Password di Login")
-    print("Powered by. MR ONE")
+    print("Powered by. Jekson kambu")
     print("DEBUG MODE     :", "ENABLED - JANGAN DI PRODUCTION" if _debug else "DISABLED - AMAN")
     print("=" * 60)
     app.run(host="0.0.0.0", port=5000, debug=_debug, threaded=True)
