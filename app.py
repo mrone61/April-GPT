@@ -228,7 +228,7 @@ Jika kamu salah memasukkan kode sebanyak 5 kali, kode akan hangus dan kamu harus
 
 Jika kamu tidak merasa melakukan ini, abaikan email ini.
 
-Jekson kambu
+MR ONE
 Developer
 """
         msg.attach(MIMEText(body, "plain"))
@@ -278,7 +278,7 @@ Jika ini BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di
 
 Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.
 
-Jekson kambu
+MR ONE
 Developer
 """
         html_body = f"""
@@ -296,7 +296,7 @@ Developer
 </table>
 <p>Jika ini memang kamu, abaikan email ini.<br>Jika ini BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di halaman Login.</p>
 <p>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.</p>
-<p style="margin:0; line-height:1.4;">Jekson kambu<br>Developer</p>
+<p style="margin:0; line-height:1.4;">MR ONE<br>Developer</p>
 </body></html>
 """
         msg.attach(MIMEText(plain_body, "plain"))
@@ -344,7 +344,7 @@ Timezone    : {tz}
 
 Silakan login untuk mulai memakai April GPT. Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.
 
-Jekson kambu
+MR ONE
 Developer
 """
         html_body = f"""
@@ -361,7 +361,7 @@ Developer
 <tr><td style="padding: 3px 0; width: 120px;">Timezone</td><td style="padding: 3px 6px;">:</td><td style="padding: 3px 0;">{tz}</td></tr>
 </table>
 <p>Silakan login untuk mulai memakai April GPT.<br>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.</p>
-<p style="margin:0; line-height:1.4;">Jekson kambu<br>Developer</p>
+<p style="margin:0; line-height:1.4;">MR ONE<br>Developer</p>
 </body></html>
 """
         msg.attach(MIMEText(plain_body, "plain"))
@@ -412,7 +412,7 @@ Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu lewat Lupa 
 
 Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.
 
-Jekson kambu
+MR ONE
 Developer
 """
         html_body = f"""
@@ -430,7 +430,7 @@ Developer
 </table>
 <p>Jika lokasi di atas memang kamu (misal Manado, North Sulawesi), abaikan email ini.<br>Jika lokasi di atas BUKAN kamu, segera login dan ganti password kamu lewat Lupa Password di halaman Login.</p>
 <p>Demi keamanan, sesi kamu akan berakhir otomatis setelah 1 menit meninggalkan browser.</p>
-<p style="margin:0; line-height:1.4;">Jekson kambu<br>Developer</p>
+<p style="margin:0; line-height:1.4;">MR ONE<br>Developer</p>
 </body></html>
 """
         msg.attach(MIMEText(plain_body, "plain"))
@@ -531,7 +531,7 @@ def initialize_database():
         print("OTP LIMIT : 5x SALAH = HANGUS")
         print("USERNAME  : CASE-SENSITIVE LOGIN")
         print("SESSION   : 7 HARI + IDLE 10 MENIT + AUTO LOGOUT 1 MENIT NINGGALIN BROWSER (FRONTEND)")
-        print("Powered by. Jekson kambu")
+        print("Powered by. MR ONE")
         print("=" * 60)
     except Exception:
         connection.rollback()
@@ -1380,7 +1380,7 @@ if __name__ == "__main__":
     print("REGISTER EMAIL : ENABLED - Akun Berhasil Dibuat")
     print("FORGOT PASSWORD: ENABLED - OTP via Email di Login - Cek Email Terdaftar Dulu")
     print("CHANGE PASSWORD DI AKUN: REMOVED - Pakai Lupa Password di Login")
-    print("Powered by. Jekson kambu")
+    print("Powered by. MR ONE")
     print("DEBUG MODE     :", "ENABLED - JANGAN DI PRODUCTION" if _debug else "DISABLED - AMAN")
     print("=" * 60)
     app.run(host="0.0.0.0", port=5000, debug=_debug, threaded=True)
